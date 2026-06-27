@@ -1,0 +1,183 @@
+from __future__ import annotations
+
+import tkinter
+from collections.abc import Callable
+
+import customtkinter as ctk
+
+from app.ui.theme import BG, BG_SOFT, BUTTON_STYLE, SECONDARY_BUTTON_STYLE, TEXT
+
+
+class StreamerEditor(ctk.CTkToplevel):
+    def __init__(
+        self,
+        master: tkinter.Misc,
+        *,
+        on_save: Callable[[str | None, str, str, str, bool, bool, str], bool],
+        streamer: dict | None = None,
+    ) -> None:
+        super().__init__(master)
+        self.on_save = on_save
+        self.streamer = streamer
+        self.title("配信者を編集" if streamer else "配信者を追加")
+        self.configure(fg_color=BG)
+        self.geometry("460x500")
+        self.resizable(False, False)
+        self.transient(master)
+        self.grab_set()
+
+        platform = (streamer or {}).get("platform", "kick")
+        self.platform_var = tkinter.StringVar(value="YouTube" if platform == "youtube" else "Kick")
+        identifier_value = self._identifier_from_streamer(streamer or {})
+        self.identifier_var = tkinter.StringVar(value=identifier_value)
+        self.display_name_var = tkinter.StringVar(value=(streamer or {}).get("display_name", ""))
+        self.enabled_var = tkinter.BooleanVar(value=(streamer or {}).get("enabled", True))
+        self.favorite_var = tkinter.BooleanVar(value=(streamer or {}).get("favorite", False))
+        self.memo_var = tkinter.StringVar(value=(streamer or {}).get("memo", ""))
+        self.identifier_label: ctk.CTkLabel | None = None
+        self.identifier_entry: ctk.CTkEntry | None = None
+
+        self._build()
+
+    def _build(self) -> None:
+        self._build_footer()
+
+        card = ctk.CTkScrollableFrame(self, fg_color=BG_SOFT, corner_radius=18)
+        card.pack(fill="both", expand=True, padx=18, pady=(18, 8), side="top")
+
+        ctk.CTkLabel(
+            card,
+            text="配信者",
+            text_color=TEXT,
+            font=ctk.CTkFont(size=22, weight="bold"),
+        ).pack(anchor="w", padx=20, pady=(20, 10))
+
+        ctk.CTkLabel(card, text="プラットフォーム", text_color=TEXT).pack(
+            anchor="w", padx=20, pady=(8, 4)
+        )
+        ctk.CTkOptionMenu(
+            card,
+            values=["Kick", "YouTube"],
+            variable=self.platform_var,
+            command=self._on_platform_change,
+            fg_color="#FF8FC7",
+            button_color="#FFE98A",
+            button_hover_color="#FFF1A8",
+            text_color=TEXT,
+            dropdown_fg_color=BG_SOFT,
+        ).pack(fill="x", padx=20)
+
+        self.identifier_label = ctk.CTkLabel(card, text="", text_color=TEXT)
+        self.identifier_label.pack(
+            anchor="w", padx=20, pady=(10, 4)
+        )
+        self.identifier_entry = ctk.CTkEntry(
+            card,
+            textvariable=self.identifier_var,
+            placeholder_text="例: https://kick.com/example または example",
+            height=38,
+        )
+        self.identifier_entry.pack(fill="x", padx=20)
+        self._on_platform_change(self.platform_var.get())
+
+        ctk.CTkLabel(card, text="表示名", text_color=TEXT).pack(
+            anchor="w", padx=20, pady=(14, 4)
+        )
+        ctk.CTkEntry(
+            card,
+            textvariable=self.display_name_var,
+            placeholder_text="空ならslugを表示します",
+            height=38,
+        ).pack(fill="x", padx=20)
+
+        ctk.CTkSwitch(
+            card,
+            text="有効",
+            variable=self.enabled_var,
+            progress_color="#FF8FC7",
+            button_color="#FFE98A",
+            text_color=TEXT,
+        ).pack(anchor="w", padx=20, pady=(16, 6))
+
+        ctk.CTkSwitch(
+            card,
+            text="お気に入り",
+            variable=self.favorite_var,
+            progress_color="#FF8FC7",
+            button_color="#FFE98A",
+            text_color=TEXT,
+        ).pack(anchor="w", padx=20, pady=(4, 8))
+
+        ctk.CTkLabel(card, text="メモ", text_color=TEXT).pack(
+            anchor="w", padx=20, pady=(8, 4)
+        )
+        ctk.CTkEntry(
+            card,
+            textvariable=self.memo_var,
+            placeholder_text="例: 朝配信多め、イベント用など",
+            height=38,
+        ).pack(fill="x", padx=20)
+
+        self.identifier_entry.focus_set()
+
+    def _build_footer(self) -> None:
+        button_row = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
+        button_row.pack(fill="x", padx=18, pady=(0, 18), side="bottom")
+        button_row.grid_columnconfigure((0, 1), weight=1, uniform="editor_buttons")
+
+        ctk.CTkButton(
+            button_row,
+            text="保存",
+            command=self._save,
+            height=42,
+            **BUTTON_STYLE,
+        ).grid(row=0, column=0, padx=(0, 8), sticky="ew")
+        ctk.CTkButton(
+            button_row,
+            text="キャンセル",
+            command=self.destroy,
+            height=42,
+            **SECONDARY_BUTTON_STYLE,
+        ).grid(row=0, column=1, padx=(8, 0), sticky="ew")
+
+    def _save(self) -> None:
+        streamer_id = self.streamer.get("id") if self.streamer else None
+        saved = self.on_save(
+            streamer_id,
+            self._platform_value(),
+            self.identifier_var.get(),
+            self.display_name_var.get().strip(),
+            bool(self.enabled_var.get()),
+            bool(self.favorite_var.get()),
+            self.memo_var.get().strip(),
+        )
+        if saved:
+            self.destroy()
+
+    def _on_platform_change(self, _: str) -> None:
+        platform = self._platform_value()
+        if self.identifier_label:
+            self.identifier_label.configure(
+                text=(
+                    "Kick URL または slug"
+                    if platform == "kick"
+                    else "YouTubeチャンネルID または @handle URL"
+                )
+            )
+        if self.identifier_entry:
+            self.identifier_entry.configure(
+                placeholder_text=(
+                    "例: https://kick.com/example または example"
+                    if platform == "kick"
+                    else "例: UCxxxxxxxxxxxxxxxxxxxxxx または https://www.youtube.com/@example"
+                )
+            )
+
+    def _platform_value(self) -> str:
+        value = self.platform_var.get().strip().lower()
+        return "youtube" if value == "youtube" else "kick"
+
+    def _identifier_from_streamer(self, streamer: dict) -> str:
+        if streamer.get("platform") == "youtube":
+            return streamer.get("channel_id", "")
+        return streamer.get("slug", "")

@@ -1,0 +1,291 @@
+# Stream Popup Notifier v0.4.1
+
+Kick / YouTube の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.4.1ではWindows向けexe版の配布前チェックとZIP化の準備を追加しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、今後 `TwitCastingProvider` を追加しやすい構成です。
+
+## 機能
+
+- システムトレイ常駐
+- Kick配信者の追加、編集、削除
+- Kick URL または slug で配信者を登録
+- YouTubeチャンネルID、channel URL、handle URLで配信者を登録
+- YouTube登録時のチャンネル名自動取得
+- 30〜300秒のチェック間隔
+- 配信開始時のOSネイティブ通知
+- customtkinter製の独自ポップアップ
+- 同じ配信IDの重複通知防止
+- `keyring` によるKick API認証情報の安全な保存
+- `keyring` によるYouTube APIキーの安全な保存
+- ログ表示画面
+- 最終確認時刻とチェック失敗表示
+- 配信中、お気に入り、通常、無効の順で表示
+- 配信者ごとのお気に入りとメモ
+- サムネイルがない時の可愛いデフォルト画像
+- 独自ポップアップ表示時だけ鳴る通知音ON/OFF
+- APIに接続しない通知テスト
+- JSON破損時の自動初期化と `.broken` バックアップ
+- 素材ファイル欠落時の安全な代替表示
+- Windows向けPyInstaller onedirビルド
+- 二重起動防止
+- 配布用ZIP作成
+
+## Python環境の作り方
+
+Python 3.11以上を用意してください。
+
+```powershell
+cd stream_popup_notifier
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+## 起動方法
+
+Windowsでは、`start_app.bat` をダブルクリックすると起動できます。初回だけ `.venv` の作成と必要ライブラリのインストールを行い、次回からはそのままアプリを起動します。既存の `.venv` が壊れている場合は、自動で作り直します。
+
+手動で起動する場合は以下です。
+
+```powershell
+python -m app.main
+```
+
+初回起動時は設定画面が開きます。ウィンドウの×ボタンでは終了せず、トレイに隠れて監視を続けます。
+
+## Windows exe版の作り方
+
+v0.4ではPyInstallerのonedir形式でWindows向けexeを作れます。onefile化、インストーラー作成、コード署名はまだ行いません。
+
+```powershell
+cd stream_popup_notifier
+.\build_windows.bat
+```
+
+`build_windows.bat` は必要に応じてビルド専用の `.build-venv` を作成し、`requirements-dev.txt` のPyInstallerをインストールしてからビルドします。既存の `build` と対象の `dist/StreamPopupNotifier` は作り直します。
+
+ビルド後は以下を起動してください。
+
+```text
+dist/StreamPopupNotifier/StreamPopupNotifier.exe
+```
+
+配布するときは `StreamPopupNotifier.exe` だけではなく、`dist/StreamPopupNotifier` フォルダごと渡してください。PyInstallerのonedir形式では、exe以外の内部ファイルも実行に必要です。
+
+黒いコンソール画面なしの通常版は `build_windows.bat`、起動ログを見たいデバッグ版は以下を使います。
+
+```powershell
+.\build_windows_debug.bat
+```
+
+デバッグ版は `dist/StreamPopupNotifierDebug/StreamPopupNotifierDebug.exe` に出力します。
+
+## Windows ZIP版の作り方
+
+配布用ZIPは以下で作成します。
+
+```powershell
+cd stream_popup_notifier
+.\package_windows.bat
+```
+
+作成されるZIP:
+
+```text
+release/StreamPopupNotifier_v0.4.1_windows.zip
+```
+
+ZIPを展開すると `StreamPopupNotifier` フォルダができます。その中の `StreamPopupNotifier.exe` をダブルクリックして起動してください。ZIP内の `data` と `logs` は初期状態で作られるため、開発中の登録配信者やログは配布物に入りません。
+
+展開後の `StreamPopupNotifier` フォルダは好きな場所へ移動して構いません。`assets`、`data`、`logs` はexeの近くで解決されます。
+
+## exe版のdata / logs / assets
+
+exe版でも保存が必要なファイルはexe内部ではなく、実行フォルダ側に作成します。
+
+- `dist/StreamPopupNotifier/data/config.json`
+- `dist/StreamPopupNotifier/data/streamers.json`
+- `dist/StreamPopupNotifier/data/state.json`
+- `dist/StreamPopupNotifier/logs/app.log`
+
+JSONが空、壊れている、不正な形式の場合は、Python実行時と同じく初期値で作り直し、可能なら `.broken` バックアップを残します。
+
+素材は `dist/StreamPopupNotifier/assets` を優先して読み込みます。`assets/default_thumbnail.png` や `assets/notification.wav` が見つからない場合でも、アプリは落ちずに代替表示またはログ記録を行います。PyInstaller同梱側のassetsもフォールバックとして使います。
+
+素材を差し替える場合は、`assets/default_thumbnail.png` と `assets/notification.wav` を同じファイル名で置き換えてください。画像はPNG、音声はWAVを推奨します。素材を削除しても起動はできますが、通知音は鳴らず、サムネイルはアプリ内の代替画像になります。
+
+macOS版はWindowsで作ったexeを流用できません。macOS向けにする場合は、macOS上で別途PyInstallerビルドが必要です。
+
+## Kick API設定方法
+
+Kick Developerでアプリを作成し、Client ID と Client Secret を取得してください。設定画面の「Kick API設定」に入力して保存すると、値はJSONファイルではなくOSのkeyringへ保存されます。
+
+保存済みの場合、設定画面には秘密情報そのものではなく「Client ID：保存済み」「Client Secret：保存済み」と表示します。変更したい場合だけ「変更する」から新しい値を入力してください。空欄で保存しても既存のkeyring保存値は削除されません。削除したい場合は「保存済み情報を削除」を押します。
+
+「接続テスト」では保存済みのClient ID / Client Secretを使ってKick APIへ接続できるか確認できます。
+
+このアプリはKick公式Public APIの以下を使います。
+
+- App Access Token: `https://id.kick.com/oauth/token`
+- Channels: `https://api.kick.com/public/v1/channels`
+- Livestreams: `https://api.kick.com/public/v1/livestreams`
+
+Kick側のアプリ設定で公開データ取得に必要な権限が不足している場合は、設定画面やログにやさしい日本語のエラーを表示します。
+
+## YouTube API設定方法
+
+Google Cloud ConsoleでYouTube Data API v3を有効化し、APIキーを作成してください。設定画面の「YouTube API設定」に入力して保存すると、APIキーはJSONファイルではなくOSのkeyringへ保存されます。
+
+保存済みの場合、設定画面にはAPIキーそのものではなく「YouTube APIキー：保存済み」と表示します。変更したい場合だけ「変更する」から新しい値を入力してください。空欄で保存しても既存のkeyring保存値は削除されません。削除したい場合は「保存済み情報を削除」を押します。
+
+「接続テスト」では保存済みのYouTube APIキーを使ってYouTube Data API v3へ接続できるか確認できます。YouTube側のクォータ上限、APIキー未保存、APIキーの設定ミス、通信エラーは画面上ではやさしい日本語で表示し、詳細はログへ残します。
+
+YouTube Data APIはリクエストごとにクォータを消費します。YouTubeの配信チェックは `search.list`、ハンドルURLや表示名の解決は `channels.list` を使います。チェック間隔を短くしすぎたり、「今すぐチェック」を連続で押したりするとクォータを早く消費します。v0.3.1では短時間の連打を防ぐ簡単なガードを入れています。
+
+## YouTubeチャンネルIDの登録方法
+
+配信者追加 / 編集画面でプラットフォームに `YouTube` を選び、YouTubeチャンネルIDを入力してください。`UC...` で始まるチャンネルID、`https://www.youtube.com/channel/UC...` 形式、`https://www.youtube.com/@example` のようなハンドルURLに対応しています。
+
+ハンドルURLを登録する場合は、保存済みのYouTube APIキーを使ってチャンネルIDへ変換します。APIキーが未保存の場合は、先に設定画面でYouTube APIキーを保存するか、`UC...` で始まるチャンネルIDを入力してください。カスタムURLや動画URLからの完全な自動解決はv0.3.1では未対応です。
+
+表示名が空欄の場合、YouTube APIキーが保存されていればチャンネル名を取得して表示名として保存します。通信エラーやクォータ上限などで取得できない場合でも、登録画面は落ちず、チャンネルIDで保存できる場合は画面上に案内を表示します。
+
+## v0.3のYouTube対応
+
+YouTubeProviderはYouTube Data API v3の `search.list` で `type=video`、`eventType=live`、`channelId` を指定してライブ中の動画を探します。ライブ中の動画が見つかった場合は `videos.list` で `snippet` と `liveStreamingDetails` を取得し、既存の通知ポップアップへ配信者名、タイトル、サムネイル、YouTube配信URLを渡します。
+
+重複通知防止はKickと同じ `state.json` の仕組みを使い、`platform + streamer_id` ごとに最後に通知したYouTube動画IDを保存します。
+
+## v0.3.1の仕上げ
+
+v0.3.1では、Kick / YouTube混在時の表示、YouTube登録時の表示名自動取得、通知ポップアップのプラットフォーム表記、ボタン見切れ対策、完全終了時の監視ループ停止を調整しました。
+
+YouTube APIクォータを守るため、「今すぐチェック」は短時間の連打を抑制します。YouTubeのチェック間隔は短くしすぎず、まずは60秒以上で様子を見ることをおすすめします。
+
+ログにはKick Client Secret、Kick Access Token、YouTube APIキー、Bearerトークンが出ないようマスク処理を行います。APIキーやトークンはJSONにも保存せず、OSのkeyringへ保存します。
+
+## v0.4のWindows exe化
+
+v0.4では `build_windows.bat` と `build_windows_debug.bat` を追加し、Windows向けonedirビルドを作れるようにしました。
+
+exe版を複数回ダブルクリックしても、二重起動しないようにしています。通知や定期チェックが重複して見える場合は、古いexeプロセスが残っていないかタスクマネージャーで確認してください。
+
+exe版の動作確認チェックリスト:
+
+- exeをダブルクリックで起動できる
+- 黒いコンソール画面が出ない
+- Kick API接続テストができる
+- YouTube API接続テストができる
+- Kick配信者を登録できる
+- YouTube配信者を登録できる
+- 通知テストができる
+- サムネイルと通知音が使える
+- 完全終了できる
+- タスクマネージャーにプロセスが残らない
+- `logs/app.log` にAPIキーやトークンが出ない
+
+## v0.4.1の配布前チェック
+
+v0.4.1では `package_windows.bat` を追加し、`dist/StreamPopupNotifier` を配布用ZIPへまとめられるようにしました。ZIP作成時は開発用の `.venv`、`.build-venv`、`build`、`__pycache__` を含めず、`data` と `logs` は初期状態にします。
+
+配布前チェックリスト:
+
+- `dist/StreamPopupNotifier/StreamPopupNotifier.exe` をダブルクリックで起動できる
+- 黒いコンソール画面が出ない
+- `data/config.json`、`data/streamers.json`、`data/state.json` が作られる
+- `logs/app.log` が作られる
+- JSONが壊れていても `.broken` バックアップが作られ、初期値で起動できる
+- `assets/default_thumbnail.png` や `assets/notification.wav` がなくても落ちない
+- トレイメニューの「完全終了」でプロセスが残らない
+- メイン画面右上の「完全終了」でプロセスが残らない
+- `logs/app.log` にAPIキー、Client Secret、Access Token、Bearerトークンが出ない
+- `release/StreamPopupNotifier_v0.4.1_windows.zip` を展開してexeを起動できる
+
+トラブル時は、まず `logs/app.log` を確認してください。配信チェックや通知、JSON修復、完全終了のログが残ります。
+
+## トレイ常駐
+
+トレイ右クリックメニューから以下を操作できます。
+
+- 開く
+- 今すぐチェック
+- 通知を一時停止 / 再開
+- 設定
+- ログを開く
+- 完全終了
+
+## 完全終了の方法
+
+トレイ右クリックメニューの「完全終了」を選ぶと、監視ループ、GUI、トレイを停止してプロセスを終了します。通常の×ボタンでは終了しません。
+
+トレイアイコンが見つからない場合は、メイン画面右上の「完全終了」ボタンから終了できます。
+
+## 保存ファイル
+
+- `data/config.json`: チェック間隔、初回起動フラグ、keyring上のキー名
+- `data/streamers.json`: 登録した配信者、platform、お気に入り、メモ
+- `data/state.json`: 最後に通知した配信ID
+- `logs/app.log`: アプリログ
+- `assets/default_thumbnail.png`: サムネイルがない時のデフォルト画像
+- `assets/notification.wav`: 通知音をONにした時の音声ファイル
+
+APIキー、Client Secret、トークンはJSONやログに出さない設計です。
+
+`data/config.json`、`data/streamers.json`、`data/state.json` が空、壊れている、不正な形式の場合は、アプリが落ちないよう初期値で作り直します。元ファイルを退避できた場合は、同じフォルダに `.broken` 付きのバックアップを残します。
+
+## GitHub保存時の注意
+
+GitHubにはソースコード、README、サンプル設定、素材、ビルド用スクリプトを保存します。APIキー、Client Secret、アクセストークン、YouTube APIキーはOSのkeyringに保存されるため、GitHubへ入れないでください。
+
+以下は個人環境の実行データなので、通常コミットしません。
+
+- `data/config.json`
+- `data/streamers.json`
+- `data/state.json`
+- `data/*.broken`
+- `logs/`
+- `*.log`
+- `dist/`
+- `release/`
+- `build/`
+- `.venv/`
+- `.build-venv/`
+
+GitHubには代わりに、秘密情報や登録配信者を含まない `data/config.example.json`、`data/streamers.example.json`、`data/state.example.json` を置いています。
+
+Gitに入るファイルを確認する時は、以下を使います。
+
+```powershell
+git status
+git diff --stat
+git ls-files
+```
+
+友人に渡すZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.4.1_windows.zip` を添付する運用が向いています。
+
+## v0.2の表示と通知
+
+メイン画面の配信者カードには「最終確認 HH:mm」を表示します。チェックに失敗した場合は「最終確認 失敗」と表示し、詳しい内容はログへ出します。画面上部には最後の全体チェック時刻も表示します。
+
+お気に入りをONにした配信者はカードに `★` が表示され、通常の配信者より上に並びます。配信中の配信者はさらに上に表示されます。
+
+設定画面の「通知音を鳴らす」は初期値OFFです。ONにすると、customtkinter製の独自ポップアップを表示した時だけ `assets/notification.wav` を鳴らします。音声ファイルが見つからない、または再生に失敗した場合でもアプリは終了せず、ログに記録します。
+
+「通知テスト」はKick APIへ接続せず、サンプルの配信者名、タイトル、デフォルトサムネイルでOSネイティブ通知と独自ポップアップを表示します。
+
+## v0.2.1の仕上げ
+
+v0.2.1では、見た目と壊れにくさを中心に整えました。カード間隔、ボタン高さ、空状態の案内、黄色アクセントの使い方を調整し、ふんわり可愛い雰囲気を保ちながら読みやすくしています。
+
+`assets/default_thumbnail.png` がない、または読み込めない場合でも、アプリ内で代替サムネイルを生成して表示します。`assets/notification.wav` がない、または再生できない場合でもアプリは終了せず、ログに記録します。
+
+素材を差し替える場合は、同じファイル名で置き換えるのが簡単です。画像はPNG、音声はWAVを推奨します。サイズや形式が合わない場合でも可能な範囲で代替表示しますが、読み込み失敗時はログに記録されます。
+
+## アンインストール方法
+
+このアプリは不要なレジストリ書き込みをしません。完全終了してから、Python版なら `stream_popup_notifier` フォルダ、exe版なら `dist/StreamPopupNotifier` フォルダ、ZIP展開版なら展開した `StreamPopupNotifier` フォルダを削除すればアンインストールできます。
+
+keyringに保存したKick API情報やYouTube APIキーも削除したい場合は、OSの資格情報管理ツールから `stream-popup-notifier` の項目を削除してください。
+
+## 注意
+
+まずはテスト用途のv0.4.1アプリとして作っています。Kick APIの仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py` に閉じ込めています。

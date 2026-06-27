@@ -1,0 +1,33 @@
+# Virtual environments
+.venv/
+.build-venv/
+
+# Build outputs
+build/
+dist/
+release/
+*.spec.bak
+
+# Python cache
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Local logs
+*.log
+logs/*
+!logs/.gitkeep
+
+# Local runtime data
+data/config.json
+data/streamers.json
+data/state.json
+data/*.broken
+data/*.tmp
+
+# Local environment files
+.env
+
+# Accidental nested local repository
+/stream-popup-notifier/
