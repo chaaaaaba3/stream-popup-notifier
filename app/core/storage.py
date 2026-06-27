@@ -29,6 +29,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "api_key_key": "youtube_api_key",
         "api_key_saved": False,
     },
+    "twitcasting": {
+        "api_base_url": "https://apiv2.twitcasting.tv",
+        "service_name": "stream-popup-notifier",
+        "access_token_key": "twitcasting_access_token",
+        "access_token_saved": False,
+    },
 }
 
 DEFAULT_STREAMERS: dict[str, Any] = {"streamers": []}
@@ -117,6 +123,7 @@ class JsonStorage:
                 item.setdefault("platform", "kick")
                 item.setdefault("favorite", False)
                 item.setdefault("memo", "")
+                item.setdefault("screen_id", "")
                 normalized.append(item)
             return normalized
 

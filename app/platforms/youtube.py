@@ -76,9 +76,16 @@ class YouTubeProvider(StreamProvider):
         raise ValueError("YouTubeチャンネルID、/channel/ID のURL、または @handle のURLで登録してください。")
 
     async def check_live(self, streamer: dict[str, Any]) -> LiveStatus:
-        channel_id = self.normalize_identifier(
-            streamer.get("channel_id") or streamer.get("streamer_id") or streamer.get("slug") or ""
-        )
+        try:
+            channel_id = self.normalize_identifier(
+                streamer.get("channel_id") or streamer.get("streamer_id") or streamer.get("slug") or ""
+            )
+        except ValueError as exc:
+            raise ProviderAPIError(
+                f"YouTube channel id is invalid: {exc}",
+                user_message=str(exc),
+                status_label="ID確認",
+            ) from exc
         display_name = streamer.get("display_name") or channel_id
         api_key = self._get_api_key()
 
@@ -283,6 +290,7 @@ class YouTubeProvider(StreamProvider):
             raise ProviderAuthError(
                 "YouTube API key is missing",
                 user_message="YouTube APIキーが未保存です。設定画面で保存してください。",
+                status_label="APIキー未設定",
             )
         return api_key
 
@@ -318,11 +326,13 @@ class YouTubeProvider(StreamProvider):
             raise ProviderNetworkError(
                 "YouTube API request timed out",
                 user_message="YouTube APIへの接続がタイムアウトしました。",
+                status_label="通信エラー",
             ) from exc
         except httpx.HTTPError as exc:
             raise ProviderNetworkError(
                 "YouTube API request failed",
                 user_message="YouTube APIへ接続できませんでした。ネットワークを確認してください。",
+                status_label="通信エラー",
             ) from exc
 
         try:
@@ -349,39 +359,68 @@ class YouTubeProvider(StreamProvider):
         reason = self._error_reason(error)
         detail = f"YouTube API error HTTP {status_code} reason={reason} message={message}"
 
-        if status_code in {400, 401} and reason in {
-            "keyInvalid",
-            "badRequest",
-            "required",
-            "invalidParameter",
-        }:
+        if reason in {"keyInvalid", "authError"} or self._message_mentions(
+            message, ["api key not valid", "invalid api key", "key not valid"]
+        ):
             raise ProviderAuthError(
                 detail,
-                user_message="YouTube APIキー、チャンネルID、またはハンドルを確認してください。",
+                user_message="YouTube APIキーが正しくない可能性があります。",
+                status_label="APIキー確認",
             )
-        if status_code == 403 and reason in {
+        if reason == "accessNotConfigured" or self._message_mentions(
+            message,
+            [
+                "has not been used",
+                "is disabled",
+                "access not configured",
+                "api has not been used",
+            ],
+        ):
+            raise ProviderAuthError(
+                detail,
+                user_message="YouTube Data API v3が有効でない可能性があります。",
+                status_label="API未有効",
+            )
+        if reason in {"invalidChannelId", "invalidParameter", "badRequest"}:
+            raise ProviderAPIError(
+                detail,
+                user_message="YouTubeチャンネルIDを確認してください。",
+                status_label="ID確認",
+            )
+        if status_code in {400, 401} and reason in {"required"}:
+            raise ProviderAuthError(
+                detail,
+                user_message="YouTube APIキーの設定を確認してください。",
+                status_label="APIキー確認",
+            )
+        if status_code in {403, 429} and reason in {
             "quotaExceeded",
             "dailyLimitExceeded",
+            "dailyLimitExceededUnreg",
             "rateLimitExceeded",
             "userRateLimitExceeded",
         }:
             raise ProviderRateLimitError(
                 detail,
-                user_message="YouTube APIのクォータ上限に達しました。時間をおいて再度お試しください。",
+                user_message="YouTube APIのクォータ上限に達しました。",
+                status_label="クォータ超過",
             )
         if status_code in {401, 403}:
             raise ProviderAuthError(
                 detail,
-                user_message="YouTube APIキーの権限または設定を確認してください。",
+                user_message="YouTube APIキーの設定を確認してください。",
+                status_label="APIキー確認",
             )
         if status_code >= 500:
             raise ProviderAPIError(
                 detail,
                 user_message="YouTube API側で一時的なエラーが発生しています。",
+                status_label="APIエラー",
             )
         raise ProviderAPIError(
             detail,
-            user_message="YouTube APIでエラーが発生しました。設定内容を確認してください。",
+            user_message="YouTube APIでエラーが発生しました。設定を確認してください。",
+            status_label="APIエラー",
         )
 
     def _error_reason(self, error: dict[str, Any]) -> str:
@@ -389,6 +428,10 @@ class YouTubeProvider(StreamProvider):
         if isinstance(errors, list) and errors and isinstance(errors[0], dict):
             return str(errors[0].get("reason") or "")
         return str(error.get("status") or "")
+
+    def _message_mentions(self, message: str, needles: list[str]) -> bool:
+        lowered = message.lower()
+        return any(needle in lowered for needle in needles)
 
     def _first_item(self, payload: dict[str, Any]) -> dict[str, Any] | None:
         items = payload.get("items")

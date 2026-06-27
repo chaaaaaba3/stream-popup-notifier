@@ -1,6 +1,6 @@
-# Stream Popup Notifier v0.4.1
+# Stream Popup Notifier v0.5
 
-Kick / YouTube の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.4.1ではWindows向けexe版の配布前チェックとZIP化の準備を追加しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、今後 `TwitCastingProvider` を追加しやすい構成です。
+Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.5ではTwitCasting対応とYouTube APIエラー表示の改善を追加しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
 
 ## 機能
 
@@ -9,12 +9,14 @@ Kick / YouTube の配信開始を検知して、OSネイティブ通知と可愛
 - Kick URL または slug で配信者を登録
 - YouTubeチャンネルID、channel URL、handle URLで配信者を登録
 - YouTube登録時のチャンネル名自動取得
+- TwitCasting URL または screen_id で配信者を登録
 - 30〜300秒のチェック間隔
 - 配信開始時のOSネイティブ通知
 - customtkinter製の独自ポップアップ
 - 同じ配信IDの重複通知防止
 - `keyring` によるKick API認証情報の安全な保存
 - `keyring` によるYouTube APIキーの安全な保存
+- `keyring` によるTwitCasting Access Tokenの安全な保存
 - ログ表示画面
 - 最終確認時刻とチェック失敗表示
 - 配信中、お気に入り、通常、無効の順で表示
@@ -91,7 +93,7 @@ cd stream_popup_notifier
 作成されるZIP:
 
 ```text
-release/StreamPopupNotifier_v0.4.1_windows.zip
+release/StreamPopupNotifier_v0.5.0_windows.zip
 ```
 
 ZIPを展開すると `StreamPopupNotifier` フォルダができます。その中の `StreamPopupNotifier.exe` をダブルクリックして起動してください。ZIP内の `data` と `logs` は初期状態で作られるため、開発中の登録配信者やログは配布物に入りません。
@@ -141,6 +143,8 @@ Google Cloud ConsoleでYouTube Data API v3を有効化し、APIキーを作成�
 
 YouTube Data APIはリクエストごとにクォータを消費します。YouTubeの配信チェックは `search.list`、ハンドルURLや表示名の解決は `channels.list` を使います。チェック間隔を短くしすぎたり、「今すぐチェック」を連続で押したりするとクォータを早く消費します。v0.3.1では短時間の連打を防ぐ簡単なガードを入れています。
 
+v0.5ではYouTube APIのエラー表示を細かく分けています。APIキー未保存、APIキーの設定ミス、YouTube Data API v3が有効でない可能性、クォータ超過、チャンネルID不正、通信エラーは画面上では短く表示し、詳細は `logs/app.log` に残します。ライブ配信が見つからないだけの場合はエラー扱いにせず、配信者カードには `配信なし` と表示します。
+
 ## YouTubeチャンネルIDの登録方法
 
 配信者追加 / 編集画面でプラットフォームに `YouTube` を選び、YouTubeチャンネルIDを入力してください。`UC...` で始まるチャンネルID、`https://www.youtube.com/channel/UC...` 形式、`https://www.youtube.com/@example` のようなハンドルURLに対応しています。
@@ -148,6 +152,38 @@ YouTube Data APIはリクエストごとにクォータを消費します。YouT
 ハンドルURLを登録する場合は、保存済みのYouTube APIキーを使ってチャンネルIDへ変換します。APIキーが未保存の場合は、先に設定画面でYouTube APIキーを保存するか、`UC...` で始まるチャンネルIDを入力してください。カスタムURLや動画URLからの完全な自動解決はv0.3.1では未対応です。
 
 表示名が空欄の場合、YouTube APIキーが保存されていればチャンネル名を取得して表示名として保存します。通信エラーやクォータ上限などで取得できない場合でも、登録画面は落ちず、チャンネルIDで保存できる場合は画面上に案内を表示します。
+
+## TwitCasting API設定方法
+
+TwitCastingのAPIv2で使うAccess Tokenを用意し、設定画面の「TwitCasting API設定」に入力して保存してください。Access TokenはJSONファイルではなくOSのkeyringへ保存されます。
+
+保存済みの場合、設定画面にはTokenそのものではなく「TwitCasting Access Token：保存済み」と表示します。変更したい場合だけ「変更する」から新しい値を入力してください。空欄で保存しても既存の保存値は削除されません。削除したい場合は「保存済み情報を削除」を押します。
+
+このアプリはTwitCasting APIv2の以下を使います。
+
+- API Base URL: `https://apiv2.twitcasting.tv`
+- 認証確認: `GET /verify_credentials`
+- ユーザー確認: `GET /users/:user_id`
+- 現在のライブ確認: `GET /users/:user_id/current_live`
+
+## TwitCasting配信者の登録方法
+
+配信者追加 / 編集画面でプラットフォームに `TwitCasting` を選び、TwitCasting URLまたはscreen_idを入力してください。
+
+例:
+
+```text
+https://twitcasting.tv/example
+example
+```
+
+配信中の場合はTwitCastingの配信ID、配信者名、タイトル、URL、サムネイルURLを既存の通知ポップアップへ渡します。同じ配信IDでは重複通知しません。
+
+## v0.5のTwitCasting対応
+
+v0.5ではKick / YouTube / TwitCastingを同じ定期チェックの中で扱います。どれか1つのAPIでエラーが出ても、他のプラットフォームのチェックは続けます。
+
+配信者カードには `Kick`、`YouTube`、`TwitCasting` のバッジを表示します。チェック失敗時は `APIキー未設定`、`Token未設定`、`クォータ超過`、`通信エラー`、`ID確認` など短い状態を表示します。
 
 ## v0.3のYouTube対応
 
@@ -161,7 +197,7 @@ v0.3.1では、Kick / YouTube混在時の表示、YouTube登録時の表示名�
 
 YouTube APIクォータを守るため、「今すぐチェック」は短時間の連打を抑制します。YouTubeのチェック間隔は短くしすぎず、まずは60秒以上で様子を見ることをおすすめします。
 
-ログにはKick Client Secret、Kick Access Token、YouTube APIキー、Bearerトークンが出ないようマスク処理を行います。APIキーやトークンはJSONにも保存せず、OSのkeyringへ保存します。
+ログにはKick Client Secret、Kick Access Token、YouTube APIキー、TwitCasting Access Token、Bearerトークンが出ないようマスク処理を行います。APIキーやトークンはJSONにも保存せず、OSのkeyringへ保存します。
 
 ## v0.4のWindows exe化
 
@@ -175,8 +211,10 @@ exe版の動作確認チェックリスト:
 - 黒いコンソール画面が出ない
 - Kick API接続テストができる
 - YouTube API接続テストができる
+- TwitCasting API接続テストができる
 - Kick配信者を登録できる
 - YouTube配信者を登録できる
+- TwitCasting配信者を登録できる
 - 通知テストができる
 - サムネイルと通知音が使える
 - 完全終了できる
@@ -198,7 +236,7 @@ v0.4.1では `package_windows.bat` を追加し、`dist/StreamPopupNotifier` を
 - トレイメニューの「完全終了」でプロセスが残らない
 - メイン画面右上の「完全終了」でプロセスが残らない
 - `logs/app.log` にAPIキー、Client Secret、Access Token、Bearerトークンが出ない
-- `release/StreamPopupNotifier_v0.4.1_windows.zip` を展開してexeを起動できる
+- `release/StreamPopupNotifier_v0.5.0_windows.zip` を展開してexeを起動できる
 
 トラブル時は、まず `logs/app.log` を確認してください。配信チェックや通知、JSON修復、完全終了のログが残ります。
 
@@ -234,7 +272,7 @@ APIキー、Client Secret、トークンはJSONやログに出さない設計で
 
 ## GitHub保存時の注意
 
-GitHubにはソースコード、README、サンプル設定、素材、ビルド用スクリプトを保存します。APIキー、Client Secret、アクセストークン、YouTube APIキーはOSのkeyringに保存されるため、GitHubへ入れないでください。
+GitHubにはソースコード、README、サンプル設定、素材、ビルド用スクリプトを保存します。APIキー、Client Secret、アクセストークン、YouTube APIキー、TwitCasting Access TokenはOSのkeyringに保存されるため、GitHubへ入れないでください。
 
 以下は個人環境の実行データなので、通常コミットしません。
 
@@ -260,7 +298,7 @@ git diff --stat
 git ls-files
 ```
 
-友人に渡すZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.4.1_windows.zip` を添付する運用が向いています。
+友人に渡すZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.5.0_windows.zip` を添付する運用が向いています。
 
 ## v0.2の表示と通知
 
@@ -284,8 +322,8 @@ v0.2.1では、見た目と壊れにくさを中心に整えました。カー�
 
 このアプリは不要なレジストリ書き込みをしません。完全終了してから、Python版なら `stream_popup_notifier` フォルダ、exe版なら `dist/StreamPopupNotifier` フォルダ、ZIP展開版なら展開した `StreamPopupNotifier` フォルダを削除すればアンインストールできます。
 
-keyringに保存したKick API情報やYouTube APIキーも削除したい場合は、OSの資格情報管理ツールから `stream-popup-notifier` の項目を削除してください。
+keyringに保存したKick API情報、YouTube APIキー、TwitCasting Access Tokenも削除したい場合は、OSの資格情報管理ツールから `stream-popup-notifier` の項目を削除してください。
 
 ## 注意
 
-まずはテスト用途のv0.4.1アプリとして作っています。Kick APIの仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py` に閉じ込めています。
+まずはテスト用途のv0.5アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。

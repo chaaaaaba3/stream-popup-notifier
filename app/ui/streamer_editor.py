@@ -27,7 +27,11 @@ class StreamerEditor(ctk.CTkToplevel):
         self.grab_set()
 
         platform = (streamer or {}).get("platform", "kick")
-        self.platform_var = tkinter.StringVar(value="YouTube" if platform == "youtube" else "Kick")
+        platform_label = {
+            "youtube": "YouTube",
+            "twitcasting": "TwitCasting",
+        }.get(platform, "Kick")
+        self.platform_var = tkinter.StringVar(value=platform_label)
         identifier_value = self._identifier_from_streamer(streamer or {})
         self.identifier_var = tkinter.StringVar(value=identifier_value)
         self.display_name_var = tkinter.StringVar(value=(streamer or {}).get("display_name", ""))
@@ -57,7 +61,7 @@ class StreamerEditor(ctk.CTkToplevel):
         )
         ctk.CTkOptionMenu(
             card,
-            values=["Kick", "YouTube"],
+            values=["Kick", "YouTube", "TwitCasting"],
             variable=self.platform_var,
             command=self._on_platform_change,
             fg_color="#FF8FC7",
@@ -157,27 +161,31 @@ class StreamerEditor(ctk.CTkToplevel):
     def _on_platform_change(self, _: str) -> None:
         platform = self._platform_value()
         if self.identifier_label:
-            self.identifier_label.configure(
-                text=(
-                    "Kick URL または slug"
-                    if platform == "kick"
-                    else "YouTubeチャンネルID または @handle URL"
-                )
-            )
+            labels = {
+                "kick": "Kick URL または slug",
+                "youtube": "YouTubeチャンネルID または @handle URL",
+                "twitcasting": "TwitCasting URL または screen_id",
+            }
+            self.identifier_label.configure(text=labels[platform])
         if self.identifier_entry:
-            self.identifier_entry.configure(
-                placeholder_text=(
-                    "例: https://kick.com/example または example"
-                    if platform == "kick"
-                    else "例: UCxxxxxxxxxxxxxxxxxxxxxx または https://www.youtube.com/@example"
-                )
-            )
+            placeholders = {
+                "kick": "例: https://kick.com/example または example",
+                "youtube": "例: UCxxxxxxxxxxxxxxxxxxxxxx または https://www.youtube.com/@example",
+                "twitcasting": "例: https://twitcasting.tv/example または example",
+            }
+            self.identifier_entry.configure(placeholder_text=placeholders[platform])
 
     def _platform_value(self) -> str:
         value = self.platform_var.get().strip().lower()
-        return "youtube" if value == "youtube" else "kick"
+        if value == "youtube":
+            return "youtube"
+        if value == "twitcasting":
+            return "twitcasting"
+        return "kick"
 
     def _identifier_from_streamer(self, streamer: dict) -> str:
         if streamer.get("platform") == "youtube":
             return streamer.get("channel_id", "")
+        if streamer.get("platform") == "twitcasting":
+            return streamer.get("screen_id", "")
         return streamer.get("slug", "")

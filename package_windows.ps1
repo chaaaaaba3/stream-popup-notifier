@@ -2,7 +2,7 @@
 
 Set-Location -LiteralPath $PSScriptRoot
 
-$version = "v0.4.1"
+$version = "v0.5.0"
 $appName = "StreamPopupNotifier"
 $sourceDir = Join-Path (Join-Path $PSScriptRoot "dist") $appName
 $exePath = Join-Path $sourceDir "$appName.exe"
@@ -62,6 +62,12 @@ $defaultConfig = [ordered]@{
         service_name = "stream-popup-notifier"
         api_key_key = "youtube_api_key"
         api_key_saved = $false
+    }
+    twitcasting = [ordered]@{
+        api_base_url = "https://apiv2.twitcasting.tv"
+        service_name = "stream-popup-notifier"
+        access_token_key = "twitcasting_access_token"
+        access_token_saved = $false
     }
 }
 
