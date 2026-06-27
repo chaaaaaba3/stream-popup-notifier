@@ -79,7 +79,14 @@ class KickProvider(StreamProvider):
         return slug.lower()
 
     async def check_live(self, streamer: dict[str, Any]) -> LiveStatus:
-        slug = self.normalize_identifier(streamer.get("slug") or streamer.get("url") or "")
+        try:
+            slug = self.normalize_identifier(streamer.get("slug") or streamer.get("url") or "")
+        except ValueError as exc:
+            raise ProviderAPIError(
+                f"Kick slug is invalid: {exc}",
+                user_message=str(exc),
+                status_label="ID確認",
+            ) from exc
         display_name = streamer.get("display_name") or slug
         token = await self._get_access_token()
 
@@ -94,6 +101,7 @@ class KickProvider(StreamProvider):
             raise ProviderAPIError(
                 f"Kick channel not found: {slug}",
                 user_message=f"Kickで「{slug}」が見つかりませんでした。",
+                status_label="ID確認",
             )
 
         streamer_id = str(channel.get("broadcaster_user_id") or slug)
@@ -143,6 +151,7 @@ class KickProvider(StreamProvider):
             raise ProviderAuthError(
                 "Kick credentials are missing",
                 user_message=f"Kick API設定の{' / '.join(missing)}が未保存です。設定画面で保存してください。",
+                status_label="API未設定",
             )
 
         data = {
@@ -162,32 +171,38 @@ class KickProvider(StreamProvider):
             raise ProviderNetworkError(
                 "Kick auth request timed out",
                 user_message="Kick APIへの接続がタイムアウトしました。",
+                status_label="通信エラー",
             ) from exc
         except httpx.HTTPError as exc:
             raise ProviderNetworkError(
                 "Kick auth request failed",
                 user_message="Kick APIへ接続できませんでした。ネットワークを確認してください。",
+                status_label="通信エラー",
             ) from exc
 
         if response.status_code in {400, 401, 403}:
             raise ProviderAuthError(
                 f"Kick auth request failed with HTTP {response.status_code}",
                 user_message="Kick API認証に失敗しました。Client ID / Secretを確認してください。",
+                status_label="認証エラー",
             )
         if response.status_code == 429:
             raise ProviderRateLimitError(
                 "Kick auth rate limited",
                 user_message="Kick APIの制限に達しました。少し時間をおいてください。",
+                status_label="制限中",
             )
         if response.status_code >= 500:
             raise ProviderAPIError(
                 f"Kick auth server error HTTP {response.status_code}",
                 user_message="Kick API側で一時的なエラーが発生しています。",
+                status_label="APIエラー",
             )
         if response.status_code >= 400:
             raise ProviderAPIError(
                 f"Kick auth unexpected HTTP {response.status_code}",
                 user_message="Kick API認証で予期しないエラーが発生しました。",
+                status_label="APIエラー",
             )
 
         try:
@@ -196,11 +211,13 @@ class KickProvider(StreamProvider):
             raise ProviderAPIError(
                 "Kick auth response returned invalid JSON",
                 user_message="Kick APIの認証応答形式が想定と異なります。",
+                status_label="APIエラー",
             ) from exc
         if not isinstance(payload, dict):
             raise ProviderAPIError(
                 "Kick auth response returned a non-object payload",
                 user_message="Kick APIの認証応答形式が想定と異なります。",
+                status_label="APIエラー",
             )
 
         token = payload.get("access_token")
@@ -208,6 +225,7 @@ class KickProvider(StreamProvider):
             raise ProviderAPIError(
                 "Kick auth response did not include credential",
                 user_message="Kick APIの応答形式が想定と異なります。",
+                status_label="APIエラー",
             )
 
         try:
@@ -239,11 +257,13 @@ class KickProvider(StreamProvider):
             raise ProviderNetworkError(
                 "Kick API request timed out",
                 user_message="Kick APIへの接続がタイムアウトしました。",
+                status_label="通信エラー",
             ) from exc
         except httpx.HTTPError as exc:
             raise ProviderNetworkError(
                 "Kick API request failed",
                 user_message="Kick APIへ接続できませんでした。ネットワークを確認してください。",
+                status_label="通信エラー",
             ) from exc
 
         if response.status_code == 401 and retry_auth:
@@ -256,26 +276,31 @@ class KickProvider(StreamProvider):
             raise ProviderAuthError(
                 "Kick API unauthorized",
                 user_message="Kick API認証に失敗しました。設定を確認してください。",
+                status_label="認証エラー",
             )
         if response.status_code == 403:
             raise ProviderAuthError(
                 "Kick API forbidden",
                 user_message="Kick APIの権限が不足しています。アプリのスコープ設定を確認してください。",
+                status_label="認証エラー",
             )
         if response.status_code == 429:
             raise ProviderRateLimitError(
                 "Kick API rate limited",
                 user_message="Kick APIの制限に達しました。チェック間隔を長めにしてください。",
+                status_label="制限中",
             )
         if response.status_code >= 500:
             raise ProviderAPIError(
                 f"Kick API server error HTTP {response.status_code}",
                 user_message="Kick API側で一時的なエラーが発生しています。",
+                status_label="APIエラー",
             )
         if response.status_code >= 400:
             raise ProviderAPIError(
                 f"Kick API returned HTTP {response.status_code}",
                 user_message="Kick APIでエラーが発生しました。入力内容を確認してください。",
+                status_label="APIエラー",
             )
 
         try:
@@ -284,12 +309,14 @@ class KickProvider(StreamProvider):
             raise ProviderAPIError(
                 "Kick API returned invalid JSON",
                 user_message="Kick APIの応答形式が想定と異なります。",
+                status_label="APIエラー",
             ) from exc
 
         if not isinstance(payload, dict):
             raise ProviderAPIError(
                 "Kick API returned a non-object payload",
                 user_message="Kick APIの応答形式が想定と異なります。",
+                status_label="APIエラー",
             )
         return payload
 

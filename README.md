@@ -1,6 +1,6 @@
-# Stream Popup Notifier v0.5
+# Stream Popup Notifier v0.5.1
 
-Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.5ではTwitCasting対応とYouTube APIエラー表示の改善を追加しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
+Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.5.1では三平台混在時の安定確認と、Kickのエラー表示、チェック失敗時のカード並び順を軽く調整しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
 
 ## 機能
 
@@ -93,7 +93,7 @@ cd stream_popup_notifier
 作成されるZIP:
 
 ```text
-release/StreamPopupNotifier_v0.5.0_windows.zip
+release/StreamPopupNotifier_v0.5.1_windows.zip
 ```
 
 ZIPを展開すると `StreamPopupNotifier` フォルダができます。その中の `StreamPopupNotifier.exe` をダブルクリックして起動してください。ZIP内の `data` と `logs` は初期状態で作られるため、開発中の登録配信者やログは配布物に入りません。
@@ -185,6 +185,16 @@ v0.5ではKick / YouTube / TwitCastingを同じ定期チェックの中で扱い
 
 配信者カードには `Kick`、`YouTube`、`TwitCasting` のバッジを表示します。チェック失敗時は `APIキー未設定`、`Token未設定`、`クォータ超過`、`通信エラー`、`ID確認` など短い状態を表示します。
 
+## v0.5.1の安定化
+
+v0.5.1ではKick / YouTube / TwitCastingを混在登録した状態で、登録、編集、チェック、通知、配信なし表示、APIエラー時の継続チェックを再確認しました。
+
+YouTubeとTwitCastingでライブ配信が見つからないだけの場合はエラー扱いにせず、配信者カードには `配信なし` と表示します。どれか1つのプラットフォームでAPIキー未設定、Token未設定、通信エラー、クォータ超過などが起きても、他のプラットフォームのチェックは続きます。
+
+重複通知防止は `state.json` の `last_notified` に `platform:streamer_id` 形式で保存します。Kick、YouTube、TwitCastingで同じID文字列があっても別々に扱われます。
+
+Kickでも壊れたslugやAPIエラー時に `ID確認`、`API未設定`、`認証エラー`、`通信エラー`、`制限中`、`APIエラー` などの短い状態を表示するようにしました。チェック失敗したカードは、古い配信中状態だけで上に残らないようにしています。
+
 ## v0.3のYouTube対応
 
 YouTubeProviderはYouTube Data API v3の `search.list` で `type=video`、`eventType=live`、`channelId` を指定してライブ中の動画を探します。ライブ中の動画が見つかった場合は `videos.list` で `snippet` と `liveStreamingDetails` を取得し、既存の通知ポップアップへ配信者名、タイトル、サムネイル、YouTube配信URLを渡します。
@@ -236,7 +246,7 @@ v0.4.1では `package_windows.bat` を追加し、`dist/StreamPopupNotifier` を
 - トレイメニューの「完全終了」でプロセスが残らない
 - メイン画面右上の「完全終了」でプロセスが残らない
 - `logs/app.log` にAPIキー、Client Secret、Access Token、Bearerトークンが出ない
-- `release/StreamPopupNotifier_v0.5.0_windows.zip` を展開してexeを起動できる
+- `release/StreamPopupNotifier_v0.5.1_windows.zip` を展開してexeを起動できる
 
 トラブル時は、まず `logs/app.log` を確認してください。配信チェックや通知、JSON修復、完全終了のログが残ります。
 
@@ -298,7 +308,7 @@ git diff --stat
 git ls-files
 ```
 
-友人に渡すZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.5.0_windows.zip` を添付する運用が向いています。
+友人に渡すZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.5.1_windows.zip` を添付する運用が向いています。
 
 ## v0.2の表示と通知
 
@@ -326,4 +336,4 @@ keyringに保存したKick API情報、YouTube APIキー、TwitCasting Access To
 
 ## 注意
 
-まずはテスト用途のv0.5アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。
+まずはテスト用途のv0.5.1アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。

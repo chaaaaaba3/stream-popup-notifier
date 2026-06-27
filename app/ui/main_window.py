@@ -232,7 +232,9 @@ class MainWindow(ctk.CTk):
         streamer_id = streamer.get("id", "")
         enabled = bool(streamer.get("enabled", True))
         status = self.statuses.get(streamer_id)
-        is_live = enabled and bool(status and status.is_live)
+        check_result = self.check_results.get(streamer_id, {})
+        is_failed = check_result.get("status") == "failed"
+        is_live = enabled and not is_failed and bool(status and status.is_live)
         favorite = bool(streamer.get("favorite", False))
         if is_live:
             group = 0
