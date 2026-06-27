@@ -20,11 +20,14 @@ class SettingsWindow(ctk.CTkToplevel):
         config: dict,
         secrets: SecretStore,
         youtube_secrets: SecretStore,
+        twitcasting_secrets: SecretStore,
         on_save: Callable[[dict], None],
         on_delete_kick_credentials: Callable[[], None],
         on_delete_youtube_api_key: Callable[[], None],
+        on_delete_twitcasting_access_token: Callable[[], None],
         test_kick_api: Callable[[], tuple[bool, str]],
         test_youtube_api: Callable[[], tuple[bool, str]],
+        test_twitcasting_api: Callable[[], tuple[bool, str]],
         notify_native: Callable[[LiveStatus], None],
         notify_popup: Callable[[LiveStatus, bool], None],
     ) -> None:
@@ -32,11 +35,14 @@ class SettingsWindow(ctk.CTkToplevel):
         self.config = config
         self.secrets = secrets
         self.youtube_secrets = youtube_secrets
+        self.twitcasting_secrets = twitcasting_secrets
         self.on_save = on_save
         self.on_delete_kick_credentials = on_delete_kick_credentials
         self.on_delete_youtube_api_key = on_delete_youtube_api_key
+        self.on_delete_twitcasting_access_token = on_delete_twitcasting_access_token
         self.test_kick_api = test_kick_api
         self.test_youtube_api = test_youtube_api
+        self.test_twitcasting_api = test_twitcasting_api
         self.notify_native = notify_native
         self.notify_popup = notify_popup
         self.title("設定")
@@ -54,6 +60,7 @@ class SettingsWindow(ctk.CTkToplevel):
         self.client_id_var = tkinter.StringVar()
         self.client_secret_var = tkinter.StringVar()
         self.youtube_api_key_var = tkinter.StringVar()
+        self.twitcasting_access_token_var = tkinter.StringVar()
         self.has_client_id = bool(self.secrets.get(str(kick.get("client_id_key", "kick_client_id"))))
         self.has_client_secret = bool(
             self.secrets.get(str(kick.get("client_secret_key", "kick_client_secret")))
@@ -62,8 +69,15 @@ class SettingsWindow(ctk.CTkToplevel):
         self.has_youtube_api_key = bool(
             self.youtube_secrets.get(str(youtube.get("api_key_key", "youtube_api_key")))
         )
+        twitcasting = self.config.get("twitcasting", {})
+        self.has_twitcasting_access_token = bool(
+            self.twitcasting_secrets.get(
+                str(twitcasting.get("access_token_key", "twitcasting_access_token"))
+            )
+        )
         self.edit_credentials = not (self.has_client_id and self.has_client_secret)
         self.edit_youtube_api_key = not self.has_youtube_api_key
+        self.edit_twitcasting_access_token = not self.has_twitcasting_access_token
         self.client_id_status_label: ctk.CTkLabel | None = None
         self.client_secret_status_label: ctk.CTkLabel | None = None
         self.credentials_edit_frame: ctk.CTkFrame | None = None
@@ -77,6 +91,12 @@ class SettingsWindow(ctk.CTkToplevel):
         self.youtube_test_button: ctk.CTkButton | None = None
         self.youtube_status_message_label: ctk.CTkLabel | None = None
         self.youtube_note_label: ctk.CTkLabel | None = None
+        self.twitcasting_status_label: ctk.CTkLabel | None = None
+        self.twitcasting_edit_frame: ctk.CTkFrame | None = None
+        self.twitcasting_change_button: ctk.CTkButton | None = None
+        self.twitcasting_test_button: ctk.CTkButton | None = None
+        self.twitcasting_status_message_label: ctk.CTkLabel | None = None
+        self.twitcasting_note_label: ctk.CTkLabel | None = None
 
         self._build()
 
@@ -300,6 +320,84 @@ class SettingsWindow(ctk.CTkToplevel):
         self._refresh_youtube_status()
         self._set_youtube_editor_visible(self.edit_youtube_api_key)
 
+        twitcasting_card = self._card(container)
+        ctk.CTkLabel(
+            twitcasting_card,
+            text="TwitCasting API設定",
+            text_color=TEXT,
+            font=ctk.CTkFont(size=18, weight="bold"),
+        ).pack(anchor="w", padx=18, pady=(16, 10))
+
+        self.twitcasting_status_label = ctk.CTkLabel(
+            twitcasting_card,
+            text="",
+            text_color=TEXT,
+            anchor="w",
+            font=ctk.CTkFont(size=14, weight="bold"),
+        )
+        self.twitcasting_status_label.pack(fill="x", padx=18, pady=(0, 10))
+
+        twitcasting_action_row = ctk.CTkFrame(twitcasting_card, fg_color="transparent")
+        twitcasting_action_row.pack(fill="x", padx=18, pady=(0, 10))
+        twitcasting_action_row.grid_columnconfigure((0, 1), weight=1, uniform="twitcasting_actions")
+        self.twitcasting_change_button = ctk.CTkButton(
+            twitcasting_action_row,
+            text="変更する",
+            command=self._toggle_twitcasting_editor,
+            **SECONDARY_BUTTON_STYLE,
+        )
+        self.twitcasting_change_button.grid(row=0, column=0, padx=(0, 6), sticky="ew")
+        self.twitcasting_test_button = ctk.CTkButton(
+            twitcasting_action_row,
+            text="接続テスト",
+            command=self._run_twitcasting_connection_test,
+            **SECONDARY_BUTTON_STYLE,
+        )
+        self.twitcasting_test_button.grid(row=0, column=1, padx=(6, 0), sticky="ew")
+
+        self.twitcasting_edit_frame = ctk.CTkFrame(twitcasting_card, fg_color="transparent")
+        ctk.CTkLabel(
+            self.twitcasting_edit_frame,
+            text="新しいAccess Token",
+            text_color=TEXT,
+        ).pack(anchor="w", pady=(2, 4))
+        ctk.CTkEntry(
+            self.twitcasting_edit_frame,
+            textvariable=self.twitcasting_access_token_var,
+            placeholder_text="変更するときだけ入力",
+            show="*",
+            height=36,
+        ).pack(fill="x")
+
+        self.twitcasting_note_label = ctk.CTkLabel(
+            twitcasting_card,
+            text="TwitCasting Access Tokenは再表示しません。空欄で保存しても既存の保存値は消しません。",
+            text_color="#CFCFCF",
+            wraplength=460,
+        )
+        self.twitcasting_note_label.pack(anchor="w", padx=18, pady=(10, 8))
+
+        self.twitcasting_status_message_label = ctk.CTkLabel(
+            twitcasting_card,
+            text="",
+            text_color="#CFCFCF",
+            wraplength=460,
+            justify="left",
+        )
+        self.twitcasting_status_message_label.pack(anchor="w", padx=18, pady=(0, 8))
+
+        ctk.CTkButton(
+            twitcasting_card,
+            text="保存済み情報を削除",
+            command=self._delete_twitcasting_access_token,
+            fg_color="#3A3A3A",
+            hover_color="#FF4D6D",
+            text_color=TEXT,
+            corner_radius=14,
+        ).pack(fill="x", padx=18, pady=(0, 16))
+        self._refresh_twitcasting_status()
+        self._set_twitcasting_editor_visible(self.edit_twitcasting_access_token)
+
         misc_card = self._card(container)
         ctk.CTkSwitch(
             misc_card,
@@ -508,6 +606,85 @@ class SettingsWindow(ctk.CTkToplevel):
                 text_color="#CFCFCF",
             )
 
+    def _refresh_twitcasting_status(self) -> None:
+        twitcasting = self.config.setdefault("twitcasting", {})
+        self.has_twitcasting_access_token = bool(
+            self.twitcasting_secrets.get(
+                str(twitcasting.get("access_token_key", "twitcasting_access_token"))
+            )
+        )
+        twitcasting["access_token_saved"] = self.has_twitcasting_access_token
+        if self.twitcasting_status_label:
+            self.twitcasting_status_label.configure(
+                text=(
+                    "TwitCasting Access Token："
+                    f"{'保存済み' if self.has_twitcasting_access_token else '未保存'}"
+                ),
+                text_color=YELLOW if self.has_twitcasting_access_token else "#FF8FA3",
+            )
+
+    def _toggle_twitcasting_editor(self) -> None:
+        self._set_twitcasting_editor_visible(not self.edit_twitcasting_access_token)
+
+    def _set_twitcasting_editor_visible(self, visible: bool) -> None:
+        self.edit_twitcasting_access_token = visible
+        if not self.twitcasting_edit_frame:
+            return
+        if visible:
+            pack_options = {"fill": "x", "padx": 18, "pady": (0, 8)}
+            if self.twitcasting_note_label:
+                self.twitcasting_edit_frame.pack(**pack_options, before=self.twitcasting_note_label)
+            else:
+                self.twitcasting_edit_frame.pack(**pack_options)
+        else:
+            self.twitcasting_edit_frame.pack_forget()
+        if self.twitcasting_change_button:
+            self.twitcasting_change_button.configure(
+                text="変更欄を隠す" if visible else "変更する"
+            )
+
+    def _run_twitcasting_connection_test(self) -> None:
+        if self.twitcasting_test_button:
+            self.twitcasting_test_button.configure(state="disabled", text="テスト中...")
+        if self.twitcasting_status_message_label:
+            self.twitcasting_status_message_label.configure(
+                text="TwitCasting APIへ接続テスト中です...",
+                text_color="#CFCFCF",
+            )
+
+        def worker() -> None:
+            ok, message = self.test_twitcasting_api()
+            self.after(0, lambda: self._finish_twitcasting_connection_test(ok, message))
+
+        threading.Thread(target=worker, name="twitcasting-api-test", daemon=True).start()
+
+    def _finish_twitcasting_connection_test(self, ok: bool, message: str) -> None:
+        if self.twitcasting_test_button:
+            self.twitcasting_test_button.configure(state="normal", text="接続テスト")
+        if self.twitcasting_status_message_label:
+            self.twitcasting_status_message_label.configure(
+                text=message,
+                text_color=YELLOW if ok else "#FF8FA3",
+            )
+        self._refresh_twitcasting_status()
+
+    def _delete_twitcasting_access_token(self) -> None:
+        if not messagebox.askyesno(
+            "保存済み情報を削除",
+            "保存済みのTwitCasting Access Tokenを削除しますか？",
+            parent=self,
+        ):
+            return
+        self.on_delete_twitcasting_access_token()
+        self.twitcasting_access_token_var.set("")
+        self._refresh_twitcasting_status()
+        self._set_twitcasting_editor_visible(True)
+        if self.twitcasting_status_message_label:
+            self.twitcasting_status_message_label.configure(
+                text="保存済みのTwitCasting Access Tokenを削除しました。",
+                text_color="#CFCFCF",
+            )
+
     def _save(self) -> None:
         self.config["check_interval_seconds"] = int(self.interval_var.get())
         self.config["first_run"] = bool(self.first_run_var.get())
@@ -531,6 +708,23 @@ class SettingsWindow(ctk.CTkToplevel):
             youtube_secret_store.set(str(youtube.get("api_key_key", "youtube_api_key")), youtube_api_key)
         youtube["api_key_saved"] = bool(
             youtube_secret_store.get(str(youtube.get("api_key_key", "youtube_api_key")))
+        )
+
+        twitcasting = self.config.setdefault("twitcasting", {})
+        twitcasting_service_name = str(
+            twitcasting.get("service_name", "stream-popup-notifier")
+        )
+        twitcasting_secret_store = SecretStore(twitcasting_service_name)
+        twitcasting_access_token = self.twitcasting_access_token_var.get().strip()
+        if twitcasting_access_token:
+            twitcasting_secret_store.set(
+                str(twitcasting.get("access_token_key", "twitcasting_access_token")),
+                twitcasting_access_token,
+            )
+        twitcasting["access_token_saved"] = bool(
+            twitcasting_secret_store.get(
+                str(twitcasting.get("access_token_key", "twitcasting_access_token"))
+            )
         )
 
         self.on_save(self.config)

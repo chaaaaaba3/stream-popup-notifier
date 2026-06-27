@@ -194,7 +194,7 @@ class MainWindow(ctk.CTk):
                 ).pack(padx=22, pady=(24, 6))
                 ctk.CTkLabel(
                     self.empty_frame,
-                    text="＋ 配信者追加ボタンからKickまたはYouTubeの配信者を追加できます。",
+                    text="＋ 配信者追加ボタンからKick、YouTube、TwitCastingの配信者を追加できます。",
                     text_color=TEXT_MUTED,
                     wraplength=560,
                     justify="center",
@@ -242,13 +242,23 @@ class MainWindow(ctk.CTk):
             group = 2
         else:
             group = 3
-        name = str(streamer.get("display_name") or streamer.get("slug") or "").lower()
+        name = str(
+            streamer.get("display_name")
+            or streamer.get("slug")
+            or streamer.get("channel_id")
+            or streamer.get("screen_id")
+            or ""
+        ).lower()
         return group, name
 
     def _streamer_url(self, streamer: dict[str, Any]) -> str:
-        if streamer.get("platform", "kick") == "youtube":
+        platform = streamer.get("platform", "kick")
+        if platform == "youtube":
             channel_id = streamer.get("channel_id", "")
             return f"https://www.youtube.com/channel/{channel_id}/live"
+        if platform == "twitcasting":
+            screen_id = streamer.get("screen_id", "")
+            return f"https://twitcasting.tv/{screen_id}"
         return f"https://kick.com/{streamer.get('slug', '')}"
 
     def _format_time(self, value: str) -> str:
@@ -447,8 +457,7 @@ class StreamerCard(ctk.CTkFrame):
             memo = memo[:51] + "..."
         self.name_label.configure(text=name)
         platform_name = platform_display_name(platform)
-        platform_fg = "#FFE2F1" if platform == "youtube" else PINK
-        platform_text_color = "#B4235E" if platform == "youtube" else "#111111"
+        platform_fg, platform_text_color = self._platform_colors(platform)
         self.platform_label.configure(
             text=platform_name,
             fg_color=platform_fg,
@@ -477,17 +486,44 @@ class StreamerCard(ctk.CTkFrame):
     def _status_badge(self) -> tuple[str, str, str]:
         if not self.streamer.get("enabled", True):
             return "無効", "#4A4A4A", TEXT_MUTED
+        if self.check_result.get("status") == "failed":
+            label = str(self.check_result.get("status_label") or "確認失敗")
+            color = self._failure_badge_color(label)
+            return label[:8], color, TEXT
         if self.status and self.status.is_live:
             return "配信中", GREEN, "#111111"
+        if self.status and not self.status.is_live:
+            return "配信なし", "#3A3426", YELLOW
         return "おやすみ中", "#3A3426", YELLOW
 
     def _display_identifier(self, streamer: dict[str, Any]) -> str:
-        if streamer.get("platform", "kick") == "youtube":
+        platform = streamer.get("platform", "kick")
+        if platform == "youtube":
             channel_id = str(streamer.get("channel_id", ""))
             if len(channel_id) > 18:
                 channel_id = f"{channel_id[:10]}...{channel_id[-6:]}"
             return f"YouTube ID: {channel_id}"
+        if platform == "twitcasting":
+            return f"twitcasting.tv/{streamer.get('screen_id', '')}"
         return f"kick.com/{streamer.get('slug', '')}"
+
+    def _platform_colors(self, platform: str) -> tuple[str, str]:
+        if platform == "youtube":
+            return "#FFE2F1", "#B4235E"
+        if platform == "twitcasting":
+            return "#DFF5FF", "#155E75"
+        return PINK, "#111111"
+
+    def _failure_badge_color(self, label: str) -> str:
+        if label in {"APIキー未設定", "Token未設定"}:
+            return "#664A1E"
+        if label in {"クォータ超過", "制限中"}:
+            return "#6A3A12"
+        if label in {"通信エラー"}:
+            return "#423F66"
+        if label in {"ID確認"}:
+            return "#5C2E47"
+        return DANGER
 
     def _check_text(self) -> tuple[str, str]:
         if self.check_result.get("status") == "failed":

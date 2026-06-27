@@ -56,9 +56,16 @@ class LiveStatus:
 class ProviderError(Exception):
     """Base error with a safe user-facing message."""
 
-    def __init__(self, message: str, *, user_message: str | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        user_message: str | None = None,
+        status_label: str | None = None,
+    ) -> None:
         super().__init__(message)
         self.user_message = user_message or message
+        self.status_label = status_label or "確認失敗"
 
 
 class ProviderAuthError(ProviderError):

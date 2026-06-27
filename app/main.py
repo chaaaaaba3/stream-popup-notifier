@@ -30,6 +30,7 @@ from app.platforms.base import (
     ProviderRateLimitError,
 )
 from app.platforms.kick import KickProvider
+from app.platforms.twitcasting import TwitCastingProvider
 from app.platforms.youtube import YouTubeProvider
 from app.tray.tray_app import TrayApp
 from app.ui.main_window import MainWindow
@@ -73,7 +74,9 @@ class AppController:
 
         self.secret_store = SecretStore(self.config["kick"]["service_name"])
         self.youtube_secret_store = SecretStore(self.config["youtube"]["service_name"])
+        self.twitcasting_secret_store = SecretStore(self.config["twitcasting"]["service_name"])
         self._sync_youtube_saved_state()
+        self._sync_twitcasting_saved_state()
         self._register_saved_secrets_for_redaction()
         self.kick_provider = KickProvider(self.config["kick"], self.secret_store, self.logger)
         self.youtube_provider = YouTubeProvider(
@@ -81,7 +84,16 @@ class AppController:
             self.youtube_secret_store,
             self.logger,
         )
-        self.providers = {"kick": self.kick_provider, "youtube": self.youtube_provider}
+        self.twitcasting_provider = TwitCastingProvider(
+            self.config["twitcasting"],
+            self.twitcasting_secret_store,
+            self.logger,
+        )
+        self.providers = {
+            "kick": self.kick_provider,
+            "youtube": self.youtube_provider,
+            "twitcasting": self.twitcasting_provider,
+        }
 
         callbacks = {
             "check_now": self.check_now,
@@ -211,11 +223,14 @@ class AppController:
                 config=self.storage.load_config(),
                 secrets=self.secret_store,
                 youtube_secrets=self.youtube_secret_store,
+                twitcasting_secrets=self.twitcasting_secret_store,
                 on_save=self.save_config,
                 on_delete_kick_credentials=self.delete_kick_credentials,
                 on_delete_youtube_api_key=self.delete_youtube_api_key,
+                on_delete_twitcasting_access_token=self.delete_twitcasting_access_token,
                 test_kick_api=self.test_kick_api_connection,
                 test_youtube_api=self.test_youtube_api_connection,
+                test_twitcasting_api=self.test_twitcasting_api_connection,
                 notify_native=self.native_notifier.notify,
                 notify_popup=self.notify_test_popup,
             )
@@ -226,7 +241,9 @@ class AppController:
         self.config = config
         self.secret_store = SecretStore(self.config["kick"]["service_name"])
         self.youtube_secret_store = SecretStore(self.config["youtube"]["service_name"])
+        self.twitcasting_secret_store = SecretStore(self.config["twitcasting"]["service_name"])
         self._sync_youtube_saved_state()
+        self._sync_twitcasting_saved_state()
         self.storage.save_config(self.config)
         self._register_saved_secrets_for_redaction()
         self.kick_provider.config = self.config["kick"]
@@ -234,6 +251,8 @@ class AppController:
         self.kick_provider.clear_cached_token()
         self.youtube_provider.config = self.config["youtube"]
         self.youtube_provider.secrets = self.youtube_secret_store
+        self.twitcasting_provider.config = self.config["twitcasting"]
+        self.twitcasting_provider.secrets = self.twitcasting_secret_store
         self.scheduler.set_interval(int(self.config.get("check_interval_seconds", 60)))
         self.refresh_window()
         self.window.set_message("設定を保存しました。")
@@ -243,6 +262,13 @@ class AppController:
         youtube = self.config.setdefault("youtube", {})
         key_name = str(youtube.get("api_key_key", "youtube_api_key"))
         youtube["api_key_saved"] = bool(self.youtube_secret_store.get(key_name))
+
+    def _sync_twitcasting_saved_state(self) -> None:
+        twitcasting = self.config.setdefault("twitcasting", {})
+        key_name = str(twitcasting.get("access_token_key", "twitcasting_access_token"))
+        twitcasting["access_token_saved"] = bool(
+            self.twitcasting_secret_store.get(key_name)
+        )
 
     def _register_saved_secrets_for_redaction(self) -> None:
         kick = self.config.get("kick", {})
@@ -254,6 +280,12 @@ class AppController:
         youtube = self.config.get("youtube", {})
         register_secret_value(
             self.youtube_secret_store.get(str(youtube.get("api_key_key", "youtube_api_key")))
+        )
+        twitcasting = self.config.get("twitcasting", {})
+        register_secret_value(
+            self.twitcasting_secret_store.get(
+                str(twitcasting.get("access_token_key", "twitcasting_access_token"))
+            )
         )
 
     def delete_kick_credentials(self) -> None:
@@ -269,6 +301,15 @@ class AppController:
         youtube["api_key_saved"] = False
         self.storage.save_config(self.config)
         self.window.set_message("YouTube APIキーを削除しました。")
+
+    def delete_twitcasting_access_token(self) -> None:
+        twitcasting = self.config.get("twitcasting", {})
+        self.twitcasting_secret_store.delete(
+            str(twitcasting.get("access_token_key", "twitcasting_access_token"))
+        )
+        twitcasting["access_token_saved"] = False
+        self.storage.save_config(self.config)
+        self.window.set_message("TwitCasting Access Tokenを削除しました。")
 
     def test_kick_api_connection(self) -> tuple[bool, str]:
         try:
@@ -303,6 +344,23 @@ class AppController:
             self.logger.exception("YouTube API接続テストで予期しないエラーが発生しました")
             return False, "YouTube API接続テストで予期しないエラーが発生しました。"
         return True, "YouTube APIに接続できました"
+
+    def test_twitcasting_api_connection(self) -> tuple[bool, str]:
+        try:
+            asyncio.run(self.twitcasting_provider.test_connection())
+        except ProviderAuthError as exc:
+            self.logger.warning("TwitCasting API接続テスト 認証エラー: %s", exc)
+            return False, exc.user_message
+        except ProviderNetworkError as exc:
+            self.logger.warning("TwitCasting API接続テスト 通信エラー: %s", exc)
+            return False, exc.user_message
+        except ProviderError as exc:
+            self.logger.warning("TwitCasting API接続テスト エラー: %s", exc)
+            return False, exc.user_message
+        except Exception:
+            self.logger.exception("TwitCasting API接続テストで予期しないエラーが発生しました")
+            return False, "TwitCasting API接続テストで予期しないエラーが発生しました。"
+        return True, "TwitCasting APIに接続できました"
 
     def open_log_window(self) -> None:
         self.call_ui(self.window.open_log_window)
@@ -341,19 +399,19 @@ class AppController:
             self.window.show_error(str(exc))
             return False
         except ProviderAuthError as exc:
-            self.logger.warning("YouTube配信者登録 認証エラー: %s", exc)
+            self.logger.warning("配信者登録 認証エラー platform=%s error=%s", platform, exc)
             self.window.show_error(exc.user_message)
             return False
         except ProviderNetworkError as exc:
-            self.logger.warning("YouTube配信者登録 通信エラー: %s", exc)
+            self.logger.warning("配信者登録 通信エラー platform=%s error=%s", platform, exc)
             self.window.show_error(exc.user_message)
             return False
         except ProviderRateLimitError as exc:
-            self.logger.warning("YouTube配信者登録 クォータ上限: %s", exc)
+            self.logger.warning("配信者登録 レート制限 platform=%s error=%s", platform, exc)
             self.window.show_error(exc.user_message)
             return False
         except ProviderError as exc:
-            self.logger.warning("YouTube配信者登録 エラー: %s", exc)
+            self.logger.warning("配信者登録 エラー platform=%s error=%s", platform, exc)
             self.window.show_error(exc.user_message)
             return False
 
@@ -379,6 +437,7 @@ class AppController:
                             "platform": platform,
                             "slug": normalized_identifier if platform == "kick" else "",
                             "channel_id": normalized_identifier if platform == "youtube" else "",
+                            "screen_id": normalized_identifier if platform == "twitcasting" else "",
                             "display_name": saved_display_name,
                             "enabled": enabled,
                             "favorite": favorite,
@@ -394,6 +453,7 @@ class AppController:
                     "platform": platform,
                     "slug": normalized_identifier if platform == "kick" else "",
                     "channel_id": normalized_identifier if platform == "youtube" else "",
+                    "screen_id": normalized_identifier if platform == "twitcasting" else "",
                     "display_name": saved_display_name,
                     "enabled": enabled,
                     "favorite": favorite,
@@ -414,8 +474,11 @@ class AppController:
         return True
 
     def _streamer_identifier(self, streamer: dict[str, Any]) -> str:
-        if streamer.get("platform", "kick") == "youtube":
+        platform = streamer.get("platform", "kick")
+        if platform == "youtube":
             return str(streamer.get("channel_id") or "")
+        if platform == "twitcasting":
+            return str(streamer.get("screen_id") or "")
         return str(streamer.get("slug") or "")
 
     def delete_streamer(self, streamer_id: str) -> None:
@@ -461,7 +524,7 @@ class AppController:
             try:
                 status = await provider.check_live(streamer)
             except ProviderError as exc:
-                self._mark_check_failed(streamer, exc.user_message)
+                self._mark_check_failed(streamer, exc.user_message, exc.status_label)
                 self.logger.warning(
                     "配信チェック失敗 platform=%s identifier=%s error=%s",
                     platform,
@@ -471,7 +534,7 @@ class AppController:
                 errors.append(exc.user_message)
                 continue
             except Exception:
-                self._mark_check_failed(streamer, "予期しないエラー")
+                self._mark_check_failed(streamer, "予期しないエラー", "確認失敗")
                 self.logger.exception("配信チェックで予期しないエラーが発生しました")
                 errors.append("配信チェックで予期しないエラーが発生しました。")
                 continue
@@ -500,13 +563,19 @@ class AppController:
         else:
             self.call_ui(lambda: self.window.set_message("チェックが完了しました。"))
 
-    def _mark_check_failed(self, streamer: dict[str, Any], message: str) -> None:
+    def _mark_check_failed(
+        self,
+        streamer: dict[str, Any],
+        message: str,
+        status_label: str = "確認失敗",
+    ) -> None:
         streamer_key = str(streamer.get("id"))
         self.last_global_check_failed = True
         self.check_results[streamer_key] = {
             "status": "failed",
             "checked_at": datetime.now(timezone.utc).isoformat(),
             "message": message,
+            "status_label": status_label,
         }
 
     def _maybe_notify(self, status: LiveStatus) -> None:
