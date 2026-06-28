@@ -1,6 +1,6 @@
-# Stream Popup Notifier v0.5.1
+# Stream Popup Notifier v0.6.0
 
-Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.5.1では三平台混在時の安定確認と、Kickのエラー表示、チェック失敗時のカード並び順を軽く調整しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
+Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.6.0ではInno SetupによるWindowsインストーラー作成を追加しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
 
 ## 機能
 
@@ -29,6 +29,7 @@ Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ�
 - Windows向けPyInstaller onedirビルド
 - 二重起動防止
 - 配布用ZIP作成
+- Inno SetupによるWindowsインストーラー作成
 
 ## Python環境の作り方
 
@@ -93,12 +94,48 @@ cd stream_popup_notifier
 作成されるZIP:
 
 ```text
-release/StreamPopupNotifier_v0.5.1_windows.zip
+release/StreamPopupNotifier_v0.6.0_windows.zip
 ```
 
 ZIPを展開すると `StreamPopupNotifier` フォルダができます。その中の `StreamPopupNotifier.exe` をダブルクリックして起動してください。ZIP内の `data` と `logs` は初期状態で作られるため、開発中の登録配信者やログは配布物に入りません。
 
 展開後の `StreamPopupNotifier` フォルダは好きな場所へ移動して構いません。`assets`、`data`、`logs` はexeの近くで解決されます。
+
+## Windowsインストーラー版の作り方
+
+v0.6.0ではInno Setup 6を使って、Windowsの通常のアプリ一覧からアンインストールできるインストーラーを作れます。先にInno Setup 6をインストールしてください。
+
+```powershell
+cd stream_popup_notifier
+.\build_windows.bat
+.\build_installer.bat
+```
+
+`build_installer.bat` は `dist/StreamPopupNotifier/StreamPopupNotifier.exe` がない場合、先に `build_windows.bat` を実行します。その後、Inno Setupの `ISCC.exe` をPATHまたは標準的なインストール場所から探して、以下を作成します。
+
+```text
+release/StreamPopupNotifier_v0.6.0_setup_windows.exe
+```
+
+インストーラー版の既定インストール先は以下です。
+
+```text
+%LOCALAPPDATA%\Programs\StreamPopupNotifier
+```
+
+管理者権限なしで扱いやすい場所を使います。インストーラーには個人の `data/config.json`、`data/streamers.json`、`data/state.json`、`logs/app.log`、APIキーやTokenは含めません。初回起動時に必要な `data` と `logs` はアプリが作成します。既にインストール先に `data` や `logs` がある場合も、インストーラーはそれらを上書きしません。
+
+インストール時はスタートメニューショートカットを作成します。デスクトップショートカットはインストーラー内の選択項目をONにした場合だけ作成します。Windows起動時の自動起動はv0.6.0では追加していません。
+
+コード署名はまだ行っていないため、友人に渡した時や初回実行時にWindows SmartScreenの警告が出る可能性があります。配布する場合は、GitHub Releaseに `StreamPopupNotifier_v0.6.0_setup_windows.exe` と `StreamPopupNotifier_v0.6.0_windows.zip` の両方を置くと選びやすいです。
+
+## インストーラー版とZIP版の違い
+
+インストーラー版は、スタートメニュー登録、選択式のデスクトップショートカット、Windowsのアプリ一覧からのアンインストールに対応します。インストール先は `%LOCALAPPDATA%\Programs\StreamPopupNotifier` です。
+
+ZIP版は、展開したフォルダをそのまま使う方式です。USBメモリや任意フォルダに置きたい場合、またはインストール操作を避けたい場合に向いています。ZIP版も引き続きサポートします。
+
+どちらの形式でも、APIキー、Client Secret、Access TokenはJSONや配布物には入りません。秘密情報はOSのkeyringに保存されます。
 
 ## exe版のdata / logs / assets
 
@@ -195,6 +232,27 @@ YouTubeとTwitCastingでライブ配信が見つからないだけの場合は�
 
 Kickでも壊れたslugやAPIエラー時に `ID確認`、`API未設定`、`認証エラー`、`通信エラー`、`制限中`、`APIエラー` などの短い状態を表示するようにしました。チェック失敗したカードは、古い配信中状態だけで上に残らないようにしています。
 
+## v0.6.0のWindowsインストーラー化
+
+v0.6.0ではInno Setup用の `installer/StreamPopupNotifier.iss` と `build_installer.bat` を追加しました。既存のPyInstaller onedirビルドとZIP配布は残し、インストーラー版とZIP版の両方を選べるようにしています。
+
+インストーラーには `dist/StreamPopupNotifier` のアプリ本体と `assets/default_thumbnail.png`、`assets/notification.wav` を含めます。個人の `data`、`logs`、APIキー、Tokenは含めません。
+
+インストーラー版の確認チェックリスト:
+
+- インストーラーを起動できる
+- インストールできる
+- スタートメニューから起動できる
+- デスクトップショートカットを選んだ場合だけ作られる
+- Kick API接続テストができる
+- YouTube API接続テストができる
+- TwitCasting API接続テストができる
+- 通知テストができる
+- 完全終了できる
+- アンインストールできる
+- アンインストール後に必要ならkeyring情報を手動削除できる
+- `logs/app.log` にAPIキーやTokenが出ない
+
 ## v0.3のYouTube対応
 
 YouTubeProviderはYouTube Data API v3の `search.list` で `type=video`、`eventType=live`、`channelId` を指定してライブ中の動画を探します。ライブ中の動画が見つかった場合は `videos.list` で `snippet` と `liveStreamingDetails` を取得し、既存の通知ポップアップへ配信者名、タイトル、サムネイル、YouTube配信URLを渡します。
@@ -246,7 +304,7 @@ v0.4.1では `package_windows.bat` を追加し、`dist/StreamPopupNotifier` を
 - トレイメニューの「完全終了」でプロセスが残らない
 - メイン画面右上の「完全終了」でプロセスが残らない
 - `logs/app.log` にAPIキー、Client Secret、Access Token、Bearerトークンが出ない
-- `release/StreamPopupNotifier_v0.5.1_windows.zip` を展開してexeを起動できる
+- `release/StreamPopupNotifier_v0.6.0_windows.zip` を展開してexeを起動できる
 
 トラブル時は、まず `logs/app.log` を確認してください。配信チェックや通知、JSON修復、完全終了のログが残ります。
 
@@ -308,7 +366,7 @@ git diff --stat
 git ls-files
 ```
 
-友人に渡すZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.5.1_windows.zip` を添付する運用が向いています。
+友人に渡すインストーラーやZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.6.0_setup_windows.exe` と `release/StreamPopupNotifier_v0.6.0_windows.zip` を添付する運用が向いています。
 
 ## v0.2の表示と通知
 
@@ -330,10 +388,12 @@ v0.2.1では、見た目と壊れにくさを中心に整えました。カー�
 
 ## アンインストール方法
 
-このアプリは不要なレジストリ書き込みをしません。完全終了してから、Python版なら `stream_popup_notifier` フォルダ、exe版なら `dist/StreamPopupNotifier` フォルダ、ZIP展開版なら展開した `StreamPopupNotifier` フォルダを削除すればアンインストールできます。
+Python版、exe版、ZIP版は不要なレジストリ書き込みをしません。完全終了してから、Python版なら `stream_popup_notifier` フォルダ、exe版なら `dist/StreamPopupNotifier` フォルダ、ZIP展開版なら展開した `StreamPopupNotifier` フォルダを削除すればアンインストールできます。
+
+インストーラー版はWindowsの「インストールされているアプリ」またはコントロールパネルからアンインストールできます。アンインストール前にトレイメニューまたはメイン画面右上の「完全終了」でアプリを終了してください。登録配信者や設定を守るため、インストーラー版でもkeyring情報は自動削除しません。アプリが後から作った `data` や `logs` が残る場合があります。完全に消したい場合は、アンインストール後にインストール先フォルダを確認して削除してください。
 
 keyringに保存したKick API情報、YouTube APIキー、TwitCasting Access Tokenも削除したい場合は、OSの資格情報管理ツールから `stream-popup-notifier` の項目を削除してください。
 
 ## 注意
 
-まずはテスト用途のv0.5.1アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。
+まずはテスト用途のv0.6.0アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。

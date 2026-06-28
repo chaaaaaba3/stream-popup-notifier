@@ -2,7 +2,7 @@
 
 Set-Location -LiteralPath $PSScriptRoot
 
-$version = "v0.5.1"
+$version = "v0.6.0"
 $appName = "StreamPopupNotifier"
 $sourceDir = Join-Path (Join-Path $PSScriptRoot "dist") $appName
 $exePath = Join-Path $sourceDir "$appName.exe"
