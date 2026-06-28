@@ -15,6 +15,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "notifications_paused": False,
     "notification_sound_enabled": False,
     "notification_sound_file": "assets/notification.wav",
+    "popup_position": "bottom_right",
     "first_run": True,
     "kick": {
         "api_base_url": "https://api.kick.com/public/v1",
@@ -53,6 +54,8 @@ class AppPaths:
     log_file: Path
     default_thumbnail_file: Path
     notification_sound_file: Path
+    app_icon_file: Path
+    decor_dir: Path
 
     @classmethod
     def discover(cls) -> "AppPaths":
@@ -78,6 +81,8 @@ class AppPaths:
             log_file=logs_dir / "app.log",
             default_thumbnail_file=assets_dir / "default_thumbnail.png",
             notification_sound_file=assets_dir / "notification.wav",
+            app_icon_file=assets_dir / "app_icon.ico",
+            decor_dir=assets_dir / "decor",
         )
 
 

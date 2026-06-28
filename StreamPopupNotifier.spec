@@ -39,6 +39,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=['E:\\AI\\CLI\\codex\\codex_test\\stream_popup_notifier\\assets\\app_icon.ico'],
 )
 coll = COLLECT(
     exe,

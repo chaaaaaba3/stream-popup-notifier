@@ -1,6 +1,6 @@
-# Stream Popup Notifier v0.6.0
+# Stream Popup Notifier v0.7.0
 
-Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.6.0ではInno SetupによるWindowsインストーラー作成を追加しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
+Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.7.0では、夜のデスクトップでも見やすいゆめふわ系デザイン、Windowsで読みやすい日本語フォント、整列したボタンと配信者カード、アプリアイコン、トレイアイコン、通知ポップアップの見た目を強化しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
 
 ## 機能
 
@@ -23,6 +23,7 @@ Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ�
 - 配信者ごとのお気に入りとメモ
 - サムネイルがない時の可愛いデフォルト画像
 - 独自ポップアップ表示時だけ鳴る通知音ON/OFF
+- 独自ポップアップの表示位置選択（右下、右上、左下、左上）
 - APIに接続しない通知テスト
 - JSON破損時の自動初期化と `.broken` バックアップ
 - 素材ファイル欠落時の安全な代替表示
@@ -30,6 +31,8 @@ Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ�
 - 二重起動防止
 - 配布用ZIP作成
 - Inno SetupによるWindowsインストーラー作成
+- ゆめふわ系のアプリアイコンとトレイアイコン
+- 設定画面から開ける「このアプリについて」
 
 ## Python環境の作り方
 
@@ -94,16 +97,16 @@ cd stream_popup_notifier
 作成されるZIP:
 
 ```text
-release/StreamPopupNotifier_v0.6.0_windows.zip
+release/StreamPopupNotifier_v0.7.0_windows.zip
 ```
 
-ZIPを展開すると `StreamPopupNotifier` フォルダができます。その中の `StreamPopupNotifier.exe` をダブルクリックして起動してください。ZIP内の `data` と `logs` は初期状態で作られるため、開発中の登録配信者やログは配布物に入りません。
+ZIPを展開すると `StreamPopupNotifier` フォルダができます。その中の `StreamPopupNotifier.exe` をダブルクリックして起動してください。ZIPには開発中の `data` や `logs` を入れません。必要な `data/config.json`、`data/streamers.json`、`data/state.json`、`logs/app.log` は初回起動時にアプリが作成します。
 
 展開後の `StreamPopupNotifier` フォルダは好きな場所へ移動して構いません。`assets`、`data`、`logs` はexeの近くで解決されます。
 
 ## Windowsインストーラー版の作り方
 
-v0.6.0ではInno Setup 6を使って、Windowsの通常のアプリ一覧からアンインストールできるインストーラーを作れます。先にInno Setup 6をインストールしてください。
+v0.6.0以降ではInno Setup 6を使って、Windowsの通常のアプリ一覧からアンインストールできるインストーラーを作れます。先にInno Setup 6をインストールしてください。
 
 ```powershell
 cd stream_popup_notifier
@@ -114,7 +117,7 @@ cd stream_popup_notifier
 `build_installer.bat` は `dist/StreamPopupNotifier/StreamPopupNotifier.exe` がない場合、先に `build_windows.bat` を実行します。その後、Inno Setupの `ISCC.exe` をPATHまたは標準的なインストール場所から探して、以下を作成します。
 
 ```text
-release/StreamPopupNotifier_v0.6.0_setup_windows.exe
+release/StreamPopupNotifier_v0.7.0_setup_windows.exe
 ```
 
 インストーラー版の既定インストール先は以下です。
@@ -125,9 +128,9 @@ release/StreamPopupNotifier_v0.6.0_setup_windows.exe
 
 管理者権限なしで扱いやすい場所を使います。インストーラーには個人の `data/config.json`、`data/streamers.json`、`data/state.json`、`logs/app.log`、APIキーやTokenは含めません。初回起動時に必要な `data` と `logs` はアプリが作成します。既にインストール先に `data` や `logs` がある場合も、インストーラーはそれらを上書きしません。
 
-インストール時はスタートメニューショートカットを作成します。デスクトップショートカットはインストーラー内の選択項目をONにした場合だけ作成します。Windows起動時の自動起動はv0.6.0では追加していません。
+インストール時はスタートメニューショートカットを作成します。デスクトップショートカットはインストーラー内の選択項目をONにした場合だけ作成します。Windows起動時の自動起動はv0.7.0でも追加していません。
 
-コード署名はまだ行っていないため、友人に渡した時や初回実行時にWindows SmartScreenの警告が出る可能性があります。配布する場合は、GitHub Releaseに `StreamPopupNotifier_v0.6.0_setup_windows.exe` と `StreamPopupNotifier_v0.6.0_windows.zip` の両方を置くと選びやすいです。
+コード署名はまだ行っていないため、友人に渡した時や初回実行時にWindows SmartScreenの警告が出る可能性があります。配布する場合は、GitHub Releaseに `StreamPopupNotifier_v0.7.0_setup_windows.exe` と `StreamPopupNotifier_v0.7.0_windows.zip` の両方を置くと選びやすいです。
 
 ## インストーラー版とZIP版の違い
 
@@ -148,9 +151,9 @@ exe版でも保存が必要なファイルはexe内部ではなく、実行フ�
 
 JSONが空、壊れている、不正な形式の場合は、Python実行時と同じく初期値で作り直し、可能なら `.broken` バックアップを残します。
 
-素材は `dist/StreamPopupNotifier/assets` を優先して読み込みます。`assets/default_thumbnail.png` や `assets/notification.wav` が見つからない場合でも、アプリは落ちずに代替表示またはログ記録を行います。PyInstaller同梱側のassetsもフォールバックとして使います。
+素材は `dist/StreamPopupNotifier/assets` を優先して読み込みます。`assets/default_thumbnail.png`、`assets/notification.wav`、`assets/app_icon.ico`、`assets/decor/*.png` が見つからない場合でも、アプリは落ちずに代替表示またはログ記録を行います。PyInstaller同梱側のassetsもフォールバックとして使います。
 
-素材を差し替える場合は、`assets/default_thumbnail.png` と `assets/notification.wav` を同じファイル名で置き換えてください。画像はPNG、音声はWAVを推奨します。素材を削除しても起動はできますが、通知音は鳴らず、サムネイルはアプリ内の代替画像になります。
+素材を差し替える場合は、`assets/default_thumbnail.png`、`assets/notification.wav`、`assets/app_icon.png`、`assets/app_icon.ico` を同じファイル名で置き換えてください。装飾PNGを差し替える場合は `assets/decor/` に透明背景PNGを置いてください。画像はPNGまたはICO、音声はWAVを推奨します。素材を削除しても起動はできますが、通知音は鳴らず、サムネイル、トレイアイコン、装飾はアプリ内の代替表示または非表示になります。
 
 macOS版はWindowsで作ったexeを流用できません。macOS向けにする場合は、macOS上で別途PyInstallerビルドが必要です。
 
@@ -205,13 +208,15 @@ TwitCastingのAPIv2で使うAccess Tokenを用意し、設定画面の「TwitCas
 
 ## TwitCasting配信者の登録方法
 
-配信者追加 / 編集画面でプラットフォームに `TwitCasting` を選び、TwitCasting URLまたはscreen_idを入力してください。
+配信者追加 / 編集画面でプラットフォームに `TwitCasting` を選び、TwitCasting URLまたはIDを入力してください。通常の `example` 形式に加えて、`c:example` 形式のURLにも対応しています。
 
 例:
 
 ```text
 https://twitcasting.tv/example
+https://twitcasting.tv/c:example
 example
+c:example
 ```
 
 配信中の場合はTwitCastingの配信ID、配信者名、タイトル、URL、サムネイルURLを既存の通知ポップアップへ渡します。同じ配信IDでは重複通知しません。
@@ -236,7 +241,7 @@ Kickでも壊れたslugやAPIエラー時に `ID確認`、`API未設定`、`認�
 
 v0.6.0ではInno Setup用の `installer/StreamPopupNotifier.iss` と `build_installer.bat` を追加しました。既存のPyInstaller onedirビルドとZIP配布は残し、インストーラー版とZIP版の両方を選べるようにしています。
 
-インストーラーには `dist/StreamPopupNotifier` のアプリ本体と `assets/default_thumbnail.png`、`assets/notification.wav` を含めます。個人の `data`、`logs`、APIキー、Tokenは含めません。
+インストーラーには `dist/StreamPopupNotifier` のアプリ本体と `assets/default_thumbnail.png`、`assets/notification.wav`、`assets/app_icon.ico` を含めます。個人の `data`、`logs`、APIキー、Tokenは含めません。
 
 インストーラー版の確認チェックリスト:
 
@@ -252,6 +257,20 @@ v0.6.0ではInno Setup用の `installer/StreamPopupNotifier.iss` と `build_inst
 - アンインストールできる
 - アンインストール後に必要ならkeyring情報を手動削除できる
 - `logs/app.log` にAPIキーやTokenが出ない
+
+## v0.7.0の見た目強化
+
+v0.7.0では、ピンク、暗め背景、白文字を維持しながら、白い雲、天使の羽、きらめき、やわらかい光を取り入れたゆめふわ系デザインに寄せています。派手さより可読性を優先し、Windowsで自然に読める日本語フォント、揃ったボタン寸法、余白を広めに取った配信者カードへ調整しています。
+
+装飾PNGは `assets/decor/` から読み込みます。透明背景PNGを前提に、空状態画面、About画面、通知ポップアップの角など、読みやすさを邪魔しない場所にだけ控えめに表示します。ファイルがない、または読み込めない場合でもアプリは落ちず、装飾なしで表示します。
+
+`app/ui/theme.py` に色定義をまとめ、将来的に紫＋ピンク系の別バリエーションも試しやすいように候補色を整理しました。v0.7.0ではテーマ切り替え機能までは追加していません。
+
+`assets/app_icon.png` と `assets/app_icon.ico` を追加し、PyInstallerビルド、Inno Setupインストーラー、スタートメニューショートカット、デスクトップショートカット、トレイアイコンに反映します。アイコンが見つからない場合でも、アプリやビルドが落ちないように既存のフォールバックを残しています。
+
+通知ポップアップは余白、角丸、ボタン配置、プラットフォームバッジを調整し、「いますぐ見る」ボタンを目立たせました。配信者カードは配信中のカードだけ軽い縁取りで目立つようにし、Kick / YouTube / TwitCasting のバッジと状態表示を読みやすくしています。
+
+設定画面には「このアプリについて」を追加しました。バージョン、対応プラットフォーム、APIキーやTokenがkeyringへ保存されること、GitHub Releaseで配布していることを確認できます。
 
 ## v0.3のYouTube対応
 
@@ -304,7 +323,7 @@ v0.4.1では `package_windows.bat` を追加し、`dist/StreamPopupNotifier` を
 - トレイメニューの「完全終了」でプロセスが残らない
 - メイン画面右上の「完全終了」でプロセスが残らない
 - `logs/app.log` にAPIキー、Client Secret、Access Token、Bearerトークンが出ない
-- `release/StreamPopupNotifier_v0.6.0_windows.zip` を展開してexeを起動できる
+- `release/StreamPopupNotifier_v0.7.0_windows.zip` を展開してexeを起動できる
 
 トラブル時は、まず `logs/app.log` を確認してください。配信チェックや通知、JSON修復、完全終了のログが残ります。
 
@@ -366,7 +385,7 @@ git diff --stat
 git ls-files
 ```
 
-友人に渡すインストーラーやZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.6.0_setup_windows.exe` と `release/StreamPopupNotifier_v0.6.0_windows.zip` を添付する運用が向いています。
+友人に渡すインストーラーやZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.7.0_setup_windows.exe` と `release/StreamPopupNotifier_v0.7.0_windows.zip` を添付する運用が向いています。
 
 ## v0.2の表示と通知
 
@@ -376,7 +395,7 @@ git ls-files
 
 設定画面の「通知音を鳴らす」は初期値OFFです。ONにすると、customtkinter製の独自ポップアップを表示した時だけ `assets/notification.wav` を鳴らします。音声ファイルが見つからない、または再生に失敗した場合でもアプリは終了せず、ログに記録します。
 
-「通知テスト」はKick APIへ接続せず、サンプルの配信者名、タイトル、デフォルトサムネイルでOSネイティブ通知と独自ポップアップを表示します。
+「通知テスト」はKick APIへ接続せず、サンプルの配信者名、タイトル、デフォルトサムネイルでOSネイティブ通知と独自ポップアップを表示します。独自ポップアップは設定画面で右下、右上、左下、左上から表示位置を選べます。OSネイティブ通知の位置はWindows側の通知設定に従います。
 
 ## v0.2.1の仕上げ
 
@@ -396,4 +415,4 @@ keyringに保存したKick API情報、YouTube APIキー、TwitCasting Access To
 
 ## 注意
 
-まずはテスト用途のv0.6.0アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。
+まずはテスト用途のv0.7.0アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。

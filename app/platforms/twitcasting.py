@@ -4,7 +4,7 @@ import logging
 import re
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import httpx
 
@@ -47,9 +47,11 @@ class TwitCastingProvider(StreamProvider):
                 raise ValueError("TwitCasting URLからscreen_idを読み取れませんでした。")
             raw = parts[0]
 
-        screen_id = raw.removeprefix("@").strip().strip("/")
-        if not re.fullmatch(r"[A-Za-z0-9_]{1,30}", screen_id):
-            raise ValueError("TwitCasting screen_idは英数字と_で入力してください。")
+        screen_id = unquote(raw).removeprefix("@").strip().strip("/")
+        if not re.fullmatch(r"(?:c:)?[A-Za-z0-9_]{1,30}", screen_id):
+            raise ValueError(
+                "TwitCasting IDは英数字と_、または c:英数字_ の形式で入力してください。"
+            )
         return screen_id
 
     async def check_live(self, streamer: dict[str, Any]) -> LiveStatus:

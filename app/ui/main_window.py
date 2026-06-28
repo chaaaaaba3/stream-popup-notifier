@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tkinter
+import logging
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -10,20 +11,34 @@ import customtkinter as ctk
 from tkinter import messagebox
 
 from app.core.browser import open_file, open_url
+from app.core.version import APP_NAME, APP_VERSION
 from app.platforms.base import LiveStatus, platform_display_name
+from app.ui.decor import load_decor_image
 from app.ui.streamer_editor import StreamerEditor
 from app.ui.theme import (
     BG,
+    BG_CARD,
+    BG_ELEVATED,
     BG_SOFT,
+    BORDER,
     BUTTON_STYLE,
+    BUTTON_HEIGHT,
+    BUTTON_WIDTH,
+    CREAM,
     DANGER,
-    GREEN,
+    GLOW_BORDER,
     PINK,
+    PINK_DEEP,
     SECONDARY_BUTTON_STYLE,
+    SMALL_BUTTON_WIDTH,
+    SOFT_GLOW,
+    STAR,
     TEXT,
     TEXT_MUTED,
-    YELLOW,
     apply_theme,
+    apply_window_typography,
+    font_tuple,
+    ui_font,
 )
 
 
@@ -33,116 +48,159 @@ class MainWindow(ctk.CTk):
         *,
         callbacks: dict[str, Callable[..., Any]],
         log_file: Path,
+        app_icon_file: Path | None = None,
+        decor_dir: Path | None = None,
     ) -> None:
         apply_theme()
         super().__init__()
+        apply_window_typography(self)
         self.callbacks = callbacks
         self.log_file = log_file
+        self.app_icon_file = app_icon_file
+        self.decor_dir = decor_dir
+        self.logger = logging.getLogger("stream_popup_notifier")
         self.streamers: list[dict[str, Any]] = []
         self.statuses: dict[str, LiveStatus] = {}
         self.check_results: dict[str, dict[str, Any]] = {}
         self.cards: dict[str, StreamerCard] = {}
         self.empty_frame: ctk.CTkFrame | None = None
+        self.empty_decor_image: ctk.CTkImage | None = None
         self.notifications_paused = False
-        self.title("Stream Popup Notifier")
-        self.geometry("940x680")
-        self.minsize(840, 560)
+        self.title(APP_NAME)
+        self.geometry("980x700")
+        self.minsize(900, 600)
         self.configure(fg_color=BG)
+        self._apply_window_icon()
         self.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
 
         self._build()
 
+    def _apply_window_icon(self) -> None:
+        if not self.app_icon_file or not self.app_icon_file.exists():
+            return
+        try:
+            self.iconbitmap(str(self.app_icon_file))
+        except tkinter.TclError:
+            pass
+
     def _build(self) -> None:
         header = ctk.CTkFrame(self, fg_color="transparent")
-        header.pack(fill="x", padx=28, pady=(24, 10))
+        header.pack(fill="x", padx=32, pady=(24, 10))
         header.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(
             header,
-            text="★ Stream Popup Notifier",
+            text=f"☁ {APP_NAME}",
             text_color=PINK,
-            font=ctk.CTkFont(size=26, weight="bold"),
+            font=ui_font(26, "bold"),
         ).grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(
+            header,
+            text=f"{APP_VERSION}  ゆめふわ配信通知",
+            text_color=TEXT_MUTED,
+            font=ui_font(13),
+        ).grid(row=1, column=0, sticky="w", pady=(2, 0))
+
+        header_actions = ctk.CTkFrame(header, fg_color="transparent")
+        header_actions.grid(row=0, column=1, rowspan=2, sticky="e")
+        header_actions.grid_columnconfigure((0, 1, 2), weight=0)
 
         self.pause_button = ctk.CTkButton(
-            header,
+            header_actions,
             text="通知一時停止",
             width=150,
-            height=38,
+            height=BUTTON_HEIGHT,
             command=lambda: self.callbacks["toggle_pause"](),
             **SECONDARY_BUTTON_STYLE,
         )
-        self.pause_button.grid(row=0, column=1, padx=(12, 0))
+        self.pause_button.grid(row=0, column=0, padx=(0, 8), sticky="e")
         ctk.CTkButton(
-            header,
+            header_actions,
+            text="ログ",
+            width=SMALL_BUTTON_WIDTH,
+            height=BUTTON_HEIGHT,
+            command=self.open_log_window,
+            **SECONDARY_BUTTON_STYLE,
+        ).grid(row=0, column=1, padx=8, sticky="e")
+        ctk.CTkButton(
+            header_actions,
             text="完全終了",
-            width=110,
-            height=38,
+            width=112,
+            height=BUTTON_HEIGHT,
             command=self.request_shutdown,
-            fg_color="#3A3A3A",
+            fg_color=BG_ELEVATED,
             hover_color=DANGER,
             text_color=TEXT,
-            corner_radius=14,
-        ).grid(row=0, column=2, padx=(8, 0))
+            corner_radius=16,
+            font=font_tuple(13, "bold"),
+        ).grid(row=0, column=2, padx=(8, 0), sticky="e")
 
         toolbar = ctk.CTkFrame(self, fg_color="transparent")
-        toolbar.pack(fill="x", padx=28, pady=(8, 16))
+        toolbar.pack(fill="x", padx=32, pady=(6, 14))
         toolbar.grid_columnconfigure((0, 1, 2), weight=0)
         toolbar.grid_columnconfigure(3, weight=1)
 
         ctk.CTkButton(
             toolbar,
-            text="＋ 配信者追加",
-            height=40,
+            text="配信者を追加",
+            width=BUTTON_WIDTH + 18,
+            height=BUTTON_HEIGHT,
             command=self.open_add_streamer,
             **BUTTON_STYLE,
-        ).grid(row=0, column=0, padx=(0, 8))
+        ).grid(row=0, column=0, padx=(0, 10))
         ctk.CTkButton(
             toolbar,
             text="今すぐチェック",
-            height=40,
+            width=BUTTON_WIDTH + 18,
+            height=BUTTON_HEIGHT,
             command=lambda: self.callbacks["check_now"](),
             **SECONDARY_BUTTON_STYLE,
-        ).grid(row=0, column=1, padx=8)
+        ).grid(row=0, column=1, padx=(0, 10))
         ctk.CTkButton(
             toolbar,
             text="設定",
-            height=40,
+            width=BUTTON_WIDTH,
+            height=BUTTON_HEIGHT,
             command=lambda: self.callbacks["open_settings"](),
             **SECONDARY_BUTTON_STYLE,
-        ).grid(row=0, column=2, padx=8)
-        ctk.CTkButton(
-            toolbar,
-            text="ログ",
-            width=90,
-            height=40,
-            command=self.open_log_window,
-            **SECONDARY_BUTTON_STYLE,
-        ).grid(row=0, column=4, padx=(8, 0))
+        ).grid(row=0, column=2, padx=(0, 10))
+
+        status_bar = ctk.CTkFrame(
+            self,
+            fg_color=BG_SOFT,
+            corner_radius=16,
+            border_width=1,
+            border_color=BORDER,
+        )
+        status_bar.pack(fill="x", padx=32, pady=(0, 14))
+        status_bar.grid_columnconfigure(0, weight=1)
+        status_bar.grid_columnconfigure(1, weight=0)
 
         self.message_label = ctk.CTkLabel(
-            self,
+            status_bar,
             text="準備できました",
             text_color=TEXT_MUTED,
             anchor="w",
+            font=ui_font(13),
         )
-        self.message_label.pack(fill="x", padx=28, pady=(0, 8))
-
+        self.message_label.grid(row=0, column=0, sticky="ew", padx=(16, 8), pady=10)
         self.global_check_label = ctk.CTkLabel(
-            self,
+            status_bar,
             text="最後の全体チェック: 未実行",
             text_color=TEXT_MUTED,
-            anchor="w",
+            anchor="e",
+            font=ui_font(13),
         )
-        self.global_check_label.pack(fill="x", padx=28, pady=(0, 8))
+        self.global_check_label.grid(row=0, column=1, sticky="e", padx=(8, 16), pady=10)
 
         self.list_frame = ctk.CTkScrollableFrame(
             self,
             fg_color=BG,
             label_text="配信者一覧",
             label_text_color=TEXT,
+            label_font=font_tuple(14, "bold"),
         )
-        self.list_frame.pack(fill="both", expand=True, padx=28, pady=(0, 26))
+        self.list_frame.pack(fill="both", expand=True, padx=32, pady=(0, 26))
         self.list_frame.grid_columnconfigure(0, weight=1)
 
     def set_data(
@@ -181,25 +239,47 @@ class MainWindow(ctk.CTk):
             if not self.empty_frame:
                 self.empty_frame = ctk.CTkFrame(
                     self.list_frame,
-                    fg_color=BG_SOFT,
-                    corner_radius=18,
+                    fg_color=BG_CARD,
+                    corner_radius=24,
                     border_width=1,
-                    border_color="#3A3A3A",
+                    border_color=GLOW_BORDER,
                 )
+                self.empty_decor_image = load_decor_image(
+                    self.decor_dir,
+                    size=(128, 72),
+                    logger=self.logger,
+                    preferred_names=("kumo_Sm.png", "kumo01.png", "kumo_kado.png"),
+                )
+                if self.empty_decor_image:
+                    ctk.CTkLabel(
+                        self.empty_frame,
+                        text="",
+                        image=self.empty_decor_image,
+                    ).pack(padx=28, pady=(24, 4))
                 ctk.CTkLabel(
                     self.empty_frame,
                     text="まだ配信者が登録されていません",
                     text_color=TEXT,
-                    font=ctk.CTkFont(size=20, weight="bold"),
-                ).pack(padx=22, pady=(24, 6))
+                    font=ui_font(21, "bold"),
+                ).pack(padx=28, pady=((28 if not self.empty_decor_image else 8), 6))
                 ctk.CTkLabel(
                     self.empty_frame,
-                    text="＋ 配信者追加ボタンからKick、YouTube、TwitCastingの配信者を追加できます。",
+                    text=(
+                        "「配信者を追加」から登録できます。\n"
+                        "まずは設定画面でAPI情報を保存してください。"
+                    ),
                     text_color=TEXT_MUTED,
                     wraplength=560,
                     justify="center",
-                ).pack(padx=22, pady=(0, 24))
-            self.empty_frame.grid(row=0, column=0, sticky="ew", padx=12, pady=24)
+                    font=ui_font(13),
+                ).pack(padx=28, pady=(0, 8))
+                ctk.CTkLabel(
+                    self.empty_frame,
+                    text="✦",
+                    text_color=STAR,
+                    font=ui_font(18, "bold"),
+                ).pack(padx=28, pady=(0, 26))
+            self.empty_frame.grid(row=0, column=0, sticky="ew", padx=10, pady=24)
             return
 
         if self.empty_frame:
@@ -226,7 +306,7 @@ class MainWindow(ctk.CTk):
                 )
                 self.cards[streamer_id] = card
             card.update_data(streamer=streamer, status=status, check_result=check_result)
-            card.grid(row=row, column=0, sticky="ew", padx=8, pady=10)
+            card.grid(row=row, column=0, sticky="ew", padx=8, pady=8)
 
     def _streamer_sort_key(self, streamer: dict[str, Any]) -> tuple[int, str]:
         streamer_id = streamer.get("id", "")
@@ -297,10 +377,15 @@ class MainWindow(ctk.CTk):
             self.callbacks["shutdown"]()
 
     def open_add_streamer(self) -> None:
-        StreamerEditor(self, on_save=self.callbacks["save_streamer"])
+        StreamerEditor(self, on_save=self.callbacks["save_streamer"], app_icon_file=self.app_icon_file)
 
     def open_edit_streamer(self, streamer: dict[str, Any]) -> None:
-        StreamerEditor(self, streamer=streamer, on_save=self.callbacks["save_streamer"])
+        StreamerEditor(
+            self,
+            streamer=streamer,
+            on_save=self.callbacks["save_streamer"],
+            app_icon_file=self.app_icon_file,
+        )
 
     def delete_streamer(self, streamer: dict[str, Any]) -> None:
         name = streamer.get("display_name") or streamer.get("slug")
@@ -322,10 +407,10 @@ class StreamerCard(ctk.CTkFrame):
     ) -> None:
         super().__init__(
             master,
-            fg_color=BG_SOFT,
-            corner_radius=18,
+            fg_color=BG_CARD,
+            corner_radius=22,
             border_width=1,
-            border_color="#3A3A3A",
+            border_color=BORDER,
         )
         self.streamer: dict[str, Any] = {}
         self.status: LiveStatus | None = None
@@ -337,27 +422,29 @@ class StreamerCard(ctk.CTkFrame):
 
     def _build(self) -> None:
         self.grid_columnconfigure(1, weight=1)
+        self.grid_columnconfigure(2, minsize=150)
+        self.grid_columnconfigure(3, minsize=238)
 
         self.favorite_label = ctk.CTkLabel(
             self,
             text="★",
-            text_color=YELLOW,
-            font=ctk.CTkFont(size=28, weight="bold"),
-            width=44,
+            text_color=STAR,
+            font=ui_font(28, "bold"),
+            width=40,
         )
-        self.favorite_label.grid(row=0, column=0, rowspan=3, padx=(16, 8), pady=16)
+        self.favorite_label.grid(row=0, column=0, rowspan=3, padx=(18, 8), pady=18, sticky="n")
 
         self.name_label = ctk.CTkLabel(
             self,
             text="",
             text_color=TEXT,
             anchor="w",
-            font=ctk.CTkFont(size=18, weight="bold"),
+            font=ui_font(18, "bold"),
         )
-        self.name_label.grid(row=0, column=1, sticky="ew", padx=8, pady=(18, 4))
+        self.name_label.grid(row=0, column=1, sticky="ew", padx=(8, 10), pady=(18, 4))
 
         self.meta_row = ctk.CTkFrame(self, fg_color="transparent")
-        self.meta_row.grid(row=1, column=1, sticky="ew", padx=8, pady=(0, 4))
+        self.meta_row.grid(row=1, column=1, sticky="ew", padx=(8, 10), pady=(0, 5))
         self.meta_row.grid_columnconfigure(1, weight=1)
         self.platform_label = ctk.CTkLabel(
             self.meta_row,
@@ -365,9 +452,9 @@ class StreamerCard(ctk.CTkFrame):
             text_color="#111111",
             fg_color=PINK,
             corner_radius=12,
-            width=92,
-            height=28,
-            font=ctk.CTkFont(size=13, weight="bold"),
+            width=88,
+            height=26,
+            font=font_tuple(12, "bold"),
         )
         self.platform_label.grid(row=0, column=0, padx=(0, 10), sticky="w")
         self.slug_label = ctk.CTkLabel(
@@ -375,7 +462,7 @@ class StreamerCard(ctk.CTkFrame):
             text="",
             text_color=TEXT_MUTED,
             anchor="w",
-            font=ctk.CTkFont(size=12),
+            font=ui_font(12),
         )
         self.slug_label.grid(row=0, column=1, sticky="ew")
 
@@ -384,48 +471,57 @@ class StreamerCard(ctk.CTkFrame):
             text="",
             text_color="#F7C6DC",
             anchor="w",
+            font=ui_font(12),
         )
-        self.memo_label.grid(row=2, column=1, sticky="ew", padx=8, pady=(0, 18))
+        self.memo_label.grid(row=2, column=1, sticky="ew", padx=(8, 10), pady=(0, 18))
 
+        status_frame = ctk.CTkFrame(self, fg_color="transparent")
+        status_frame.grid(row=0, column=2, rowspan=3, sticky="e", padx=(8, 12), pady=16)
+        status_frame.grid_columnconfigure(0, weight=1)
         self.check_label = ctk.CTkLabel(
-            self,
+            status_frame,
             text="最終確認 未確認",
             text_color=TEXT_MUTED,
             anchor="e",
-            width=120,
+            width=134,
+            font=ui_font(12),
         )
-        self.check_label.grid(row=0, column=2, padx=10, pady=(18, 4), sticky="e")
+        self.check_label.grid(row=0, column=0, sticky="e", pady=(2, 10))
 
         self.badge_label = ctk.CTkLabel(
-            self,
+            status_frame,
             text="",
             text_color="#111111",
-            fg_color=YELLOW,
-            corner_radius=12,
-            width=100,
+            fg_color=SOFT_GLOW,
+            corner_radius=13,
+            width=112,
             height=30,
-            font=ctk.CTkFont(size=13, weight="bold"),
+            font=font_tuple(12, "bold"),
         )
-        self.badge_label.grid(row=1, column=2, rowspan=2, padx=10, pady=(2, 18))
+        self.badge_label.grid(row=1, column=0, sticky="e")
+
+        action_frame = ctk.CTkFrame(self, fg_color="transparent")
+        action_frame.grid(row=0, column=3, rowspan=3, sticky="e", padx=(0, 16), pady=16)
+        action_frame.grid_columnconfigure((0, 1, 2), weight=0)
 
         ctk.CTkButton(
-            self,
+            action_frame,
             text="開く",
             width=72,
             height=36,
             command=self._open,
             **SECONDARY_BUTTON_STYLE,
-        ).grid(row=0, column=3, rowspan=3, padx=(8, 4), pady=16)
+        ).grid(row=0, column=0, padx=(0, 8), sticky="e")
         ctk.CTkButton(
-            self,
+            action_frame,
             text="編集",
             width=72,
             height=36,
             command=self._edit,
             **SECONDARY_BUTTON_STYLE,
-        ).grid(row=0, column=4, rowspan=3, padx=4, pady=16)
+        ).grid(row=0, column=1, padx=(0, 8), sticky="e")
         ctk.CTkButton(
-            self,
+            action_frame,
             text="削除",
             width=72,
             height=36,
@@ -433,8 +529,9 @@ class StreamerCard(ctk.CTkFrame):
             fg_color="#3A3A3A",
             hover_color=DANGER,
             text_color=TEXT,
-            corner_radius=14,
-        ).grid(row=0, column=5, rowspan=3, padx=(4, 16), pady=16)
+            corner_radius=16,
+            font=font_tuple(13, "bold"),
+        ).grid(row=0, column=2, sticky="e")
 
     def update_data(
         self,
@@ -449,14 +546,14 @@ class StreamerCard(ctk.CTkFrame):
         favorite = bool(streamer.get("favorite", False))
         self.favorite_label.configure(
             text="★" if favorite else "☆",
-            text_color=YELLOW if favorite else "#7A6A77",
+            text_color=STAR if favorite else "#8E7F91",
         )
         name = streamer.get("display_name") or streamer.get("slug", "unknown")
         platform = streamer.get("platform", "kick")
         identifier = self._display_identifier(streamer)
         memo = str(streamer.get("memo") or "").strip()
-        if len(memo) > 52:
-            memo = memo[:51] + "..."
+        if len(memo) > 46:
+            memo = memo[:45] + "..."
         self.name_label.configure(text=name)
         platform_name = platform_display_name(platform)
         platform_fg, platform_text_color = self._platform_colors(platform)
@@ -475,6 +572,13 @@ class StreamerCard(ctk.CTkFrame):
         )
         check_text, check_color = self._check_text()
         self.check_label.configure(text=check_text, text_color=check_color)
+        is_failed = self.check_result.get("status") == "failed"
+        is_live = bool(streamer.get("enabled", True) and not is_failed and status and status.is_live)
+        self.configure(
+            fg_color="#332B38" if is_live else BG_CARD,
+            border_width=2 if is_live else 1,
+            border_color=GLOW_BORDER if is_live else BORDER,
+        )
 
     def _open(self) -> None:
         self.on_open(self.streamer)
@@ -493,10 +597,10 @@ class StreamerCard(ctk.CTkFrame):
             color = self._failure_badge_color(label)
             return label[:8], color, TEXT
         if self.status and self.status.is_live:
-            return "配信中", GREEN, "#111111"
+            return "配信中", PINK, TEXT
         if self.status and not self.status.is_live:
-            return "配信なし", "#3A3426", YELLOW
-        return "おやすみ中", "#3A3426", YELLOW
+            return "配信なし", "#403747", SOFT_GLOW
+        return "おやすみ中", "#403747", SOFT_GLOW
 
     def _display_identifier(self, streamer: dict[str, Any]) -> str:
         platform = streamer.get("platform", "kick")
@@ -511,20 +615,20 @@ class StreamerCard(ctk.CTkFrame):
 
     def _platform_colors(self, platform: str) -> tuple[str, str]:
         if platform == "youtube":
-            return "#FFE2F1", "#B4235E"
+            return "#FFE2F1", PINK_DEEP
         if platform == "twitcasting":
-            return "#DFF5FF", "#155E75"
-        return PINK, "#111111"
+            return "#E8DDFF", "#5F3AA8"
+        return PINK, TEXT
 
     def _failure_badge_color(self, label: str) -> str:
         if label in {"APIキー未設定", "Token未設定"}:
-            return "#664A1E"
+            return "#705238"
         if label in {"クォータ超過", "制限中"}:
-            return "#6A3A12"
+            return "#71465A"
         if label in {"通信エラー"}:
-            return "#423F66"
+            return "#4E4268"
         if label in {"ID確認"}:
-            return "#5C2E47"
+            return "#65405C"
         return DANGER
 
     def _check_text(self) -> tuple[str, str]:
@@ -543,6 +647,7 @@ class StreamerCard(ctk.CTkFrame):
 class LogWindow(ctk.CTkToplevel):
     def __init__(self, master: tkinter.Misc, log_file: Path) -> None:
         super().__init__(master)
+        apply_window_typography(self)
         self.log_file = log_file
         self.title("ログ")
         self.configure(fg_color=BG)
@@ -559,7 +664,7 @@ class LogWindow(ctk.CTkToplevel):
             header,
             text="最新ログ",
             text_color=TEXT,
-            font=ctk.CTkFont(size=22, weight="bold"),
+            font=ui_font(22, "bold"),
         ).grid(row=0, column=0, sticky="w")
         ctk.CTkButton(
             header,

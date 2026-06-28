@@ -16,19 +16,43 @@ class PopupNotifier:
         logger: logging.Logger,
         *,
         default_thumbnail_path: Path | None = None,
+        decor_dir: Path | None = None,
+        position_getter: Callable[[], str] | None = None,
         on_popup_shown: Callable[[bool | None], None] | None = None,
     ) -> None:
         self.root = root
         self.logger = logger
         self.default_thumbnail_path = default_thumbnail_path
+        self.decor_dir = decor_dir
+        self.position_getter = position_getter
         self.on_popup_shown = on_popup_shown
 
-    def notify(self, status: LiveStatus, *, sound_enabled: bool | None = None) -> None:
-        self.root.after(0, self._show, status, sound_enabled)
+    def notify(
+        self,
+        status: LiveStatus,
+        *,
+        sound_enabled: bool | None = None,
+        popup_position: str | None = None,
+    ) -> None:
+        self.root.after(0, self._show, status, sound_enabled, popup_position)
 
-    def _show(self, status: LiveStatus, sound_enabled: bool | None) -> None:
+    def _show(
+        self,
+        status: LiveStatus,
+        sound_enabled: bool | None,
+        popup_position: str | None,
+    ) -> None:
         try:
-            CutePopup(self.root, status, self.default_thumbnail_path)
+            position = popup_position
+            if not position and self.position_getter:
+                position = self.position_getter()
+            CutePopup(
+                self.root,
+                status,
+                self.default_thumbnail_path,
+                decor_dir=self.decor_dir,
+                popup_position=position or "bottom_right",
+            )
             if self.on_popup_shown:
                 self.on_popup_shown(sound_enabled)
         except Exception:

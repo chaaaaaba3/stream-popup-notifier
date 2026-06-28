@@ -3,6 +3,7 @@
   "notifications_paused": false,
   "notification_sound_enabled": false,
   "notification_sound_file": "assets/notification.wav",
+  "popup_position": "bottom_right",
   "first_run": true,
   "kick": {
     "api_base_url": "https://api.kick.com/public/v1",

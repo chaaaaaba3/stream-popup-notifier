@@ -1,6 +1,6 @@
 #define MyAppName "Stream Popup Notifier"
 #define MyAppExeName "StreamPopupNotifier.exe"
-#define MyAppVersion "0.6.0"
+#define MyAppVersion "0.7.0"
 #define MyAppPublisher "Stream Popup Notifier"
 
 [Setup]
@@ -12,7 +12,10 @@ DefaultDirName={localappdata}\Programs\StreamPopupNotifier
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\release
-OutputBaseFilename=StreamPopupNotifier_v0.6.0_setup_windows
+OutputBaseFilename=StreamPopupNotifier_v0.7.0_setup_windows
+#if FileExists("..\assets\app_icon.ico")
+SetupIconFile=..\assets\app_icon.ico
+#endif
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -34,8 +37,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\dist\StreamPopupNotifier\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs; Excludes: "data\*,logs\*,*.log,*.broken,*.tmp,*\__pycache__\*,*.pyc,*.pyo"
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\assets\app_icon.ico"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\assets\app_icon.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

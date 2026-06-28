@@ -6,6 +6,11 @@
 build/
 dist/
 release/
+_verify_zip_*/
+_verify_zip_v*/
+_ui_review_*/
+_ui_review_more_*/
+_ui_review_editor_*/
 *.spec.bak
 
 # Python cache

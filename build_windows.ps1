@@ -123,6 +123,11 @@ if (Test-Path -LiteralPath $assetsDir) {
     $pyInstallerArgs += @("--add-data", "assets;assets")
 }
 
+$iconFile = Join-Path $assetsDir "app_icon.ico"
+if (Test-Path -LiteralPath $iconFile) {
+    $pyInstallerArgs += @("--icon", $iconFile)
+}
+
 $pyInstallerArgs += "app\main.py"
 
 Write-Host "Building $appName in onedir mode..."

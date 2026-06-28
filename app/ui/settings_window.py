@@ -2,14 +2,42 @@ from __future__ import annotations
 
 import threading
 import tkinter
+import logging
 from collections.abc import Callable
+from pathlib import Path
 
 import customtkinter as ctk
 from tkinter import messagebox
 
 from app.core.secrets import SecretStore
+from app.core.version import APP_NAME, APP_VERSION, SUPPORTED_PLATFORMS
 from app.platforms.base import LiveStatus
-from app.ui.theme import BG, BG_SOFT, BUTTON_STYLE, SECONDARY_BUTTON_STYLE, TEXT, YELLOW
+from app.ui.decor import load_decor_image
+from app.ui.theme import (
+    BG,
+    BG_CARD,
+    BG_ELEVATED,
+    BORDER,
+    BUTTON_STYLE,
+    BUTTON_HEIGHT,
+    GLOW_BORDER,
+    SECONDARY_BUTTON_STYLE,
+    SOFT_GLOW,
+    STAR,
+    TEXT,
+    TEXT_MUTED,
+    apply_window_typography,
+    font_tuple,
+    ui_font,
+)
+
+
+POPUP_POSITION_LABELS = {
+    "bottom_right": "右下",
+    "top_right": "右上",
+    "bottom_left": "左下",
+    "top_left": "左上",
+}
 
 
 class SettingsWindow(ctk.CTkToplevel):
@@ -29,9 +57,12 @@ class SettingsWindow(ctk.CTkToplevel):
         test_youtube_api: Callable[[], tuple[bool, str]],
         test_twitcasting_api: Callable[[], tuple[bool, str]],
         notify_native: Callable[[LiveStatus], None],
-        notify_popup: Callable[[LiveStatus, bool], None],
+        notify_popup: Callable[[LiveStatus, bool, str | None], None],
+        app_icon_file: Path | None = None,
+        decor_dir: Path | None = None,
     ) -> None:
         super().__init__(master)
+        apply_window_typography(self)
         self.config = config
         self.secrets = secrets
         self.youtube_secrets = youtube_secrets
@@ -45,17 +76,26 @@ class SettingsWindow(ctk.CTkToplevel):
         self.test_twitcasting_api = test_twitcasting_api
         self.notify_native = notify_native
         self.notify_popup = notify_popup
+        self.app_icon_file = app_icon_file
+        self.decor_dir = decor_dir
+        self.logger = logging.getLogger("stream_popup_notifier")
         self.title("設定")
         self.configure(fg_color=BG)
-        self.geometry("560x650")
-        self.minsize(540, 560)
+        self.geometry("600x690")
+        self.minsize(560, 600)
         self.transient(master)
+        self._apply_window_icon()
 
         kick = self.config.get("kick", {})
         self.interval_var = tkinter.IntVar(value=int(self.config.get("check_interval_seconds", 60)))
         self.first_run_var = tkinter.BooleanVar(value=bool(self.config.get("first_run", False)))
         self.sound_enabled_var = tkinter.BooleanVar(
             value=bool(self.config.get("notification_sound_enabled", False))
+        )
+        self.popup_position_var = tkinter.StringVar(
+            value=self._popup_position_label(
+                str(self.config.get("popup_position", "bottom_right"))
+            )
         )
         self.client_id_var = tkinter.StringVar()
         self.client_secret_var = tkinter.StringVar()
@@ -104,13 +144,13 @@ class SettingsWindow(ctk.CTkToplevel):
         self._build_footer()
 
         container = ctk.CTkScrollableFrame(self, fg_color=BG)
-        container.pack(fill="both", expand=True, padx=14, pady=(14, 6), side="top")
+        container.pack(fill="both", expand=True, padx=18, pady=(18, 8), side="top")
 
         ctk.CTkLabel(
             container,
             text="設定",
             text_color=TEXT,
-            font=ctk.CTkFont(size=26, weight="bold"),
+            font=ui_font(25, "bold"),
         ).pack(anchor="w", padx=8, pady=(4, 12))
 
         interval_card = self._card(container)
@@ -118,14 +158,14 @@ class SettingsWindow(ctk.CTkToplevel):
             interval_card,
             text="チェック間隔",
             text_color=TEXT,
-            font=ctk.CTkFont(size=18, weight="bold"),
+            font=ui_font(17, "bold"),
         ).pack(anchor="w", padx=18, pady=(16, 4))
 
         self.interval_label = ctk.CTkLabel(
             interval_card,
             text=f"{self.interval_var.get()} 秒",
-            text_color=YELLOW,
-            font=ctk.CTkFont(size=16, weight="bold"),
+            text_color=STAR,
+            font=ui_font(15, "bold"),
         )
         self.interval_label.pack(anchor="w", padx=18, pady=(0, 4))
 
@@ -137,7 +177,7 @@ class SettingsWindow(ctk.CTkToplevel):
             variable=self.interval_var,
             command=self._on_interval_change,
             progress_color="#FF8FC7",
-            button_color=YELLOW,
+            button_color=STAR,
         ).pack(fill="x", padx=18, pady=(8, 16))
 
         kick_card = self._card(container)
@@ -145,7 +185,7 @@ class SettingsWindow(ctk.CTkToplevel):
             kick_card,
             text="Kick API設定",
             text_color=TEXT,
-            font=ctk.CTkFont(size=18, weight="bold"),
+            font=ui_font(17, "bold"),
         ).pack(anchor="w", padx=18, pady=(16, 10))
 
         self.client_id_status_label = ctk.CTkLabel(
@@ -153,7 +193,7 @@ class SettingsWindow(ctk.CTkToplevel):
             text="",
             text_color=TEXT,
             anchor="w",
-            font=ctk.CTkFont(size=14, weight="bold"),
+            font=ui_font(13, "bold"),
         )
         self.client_id_status_label.pack(fill="x", padx=18, pady=(0, 4))
 
@@ -162,7 +202,7 @@ class SettingsWindow(ctk.CTkToplevel):
             text="",
             text_color=TEXT,
             anchor="w",
-            font=ctk.CTkFont(size=14, weight="bold"),
+            font=ui_font(13, "bold"),
         )
         self.client_secret_status_label.pack(fill="x", padx=18, pady=(0, 10))
 
@@ -214,7 +254,8 @@ class SettingsWindow(ctk.CTkToplevel):
             kick_card,
             text="秘密情報は再表示しません。変更するときだけ新しい値を入力してください。空欄で保存しても既存の保存値は消しません。",
             text_color="#CFCFCF",
-            wraplength=460,
+            wraplength=500,
+            font=ui_font(12),
         )
         self.credentials_note_label.pack(anchor="w", padx=18, pady=(10, 8))
 
@@ -222,8 +263,9 @@ class SettingsWindow(ctk.CTkToplevel):
             kick_card,
             text="",
             text_color="#CFCFCF",
-            wraplength=460,
+            wraplength=500,
             justify="left",
+            font=ui_font(12),
         )
         self.connection_status_label.pack(anchor="w", padx=18, pady=(0, 8))
 
@@ -235,6 +277,8 @@ class SettingsWindow(ctk.CTkToplevel):
             hover_color="#FF4D6D",
             text_color=TEXT,
             corner_radius=14,
+            height=38,
+            font=font_tuple(13, "bold"),
         ).pack(fill="x", padx=18, pady=(0, 16))
         self._refresh_credential_status()
         self._set_credentials_editor_visible(self.edit_credentials)
@@ -244,7 +288,7 @@ class SettingsWindow(ctk.CTkToplevel):
             youtube_card,
             text="YouTube API設定",
             text_color=TEXT,
-            font=ctk.CTkFont(size=18, weight="bold"),
+            font=ui_font(17, "bold"),
         ).pack(anchor="w", padx=18, pady=(16, 10))
 
         self.youtube_status_label = ctk.CTkLabel(
@@ -252,7 +296,7 @@ class SettingsWindow(ctk.CTkToplevel):
             text="",
             text_color=TEXT,
             anchor="w",
-            font=ctk.CTkFont(size=14, weight="bold"),
+            font=ui_font(13, "bold"),
         )
         self.youtube_status_label.pack(fill="x", padx=18, pady=(0, 10))
 
@@ -295,7 +339,8 @@ class SettingsWindow(ctk.CTkToplevel):
                 " YouTubeチェックとハンドルURL登録はAPIクォータを消費するため、短い間隔や連続チェックは控えめがおすすめです。"
             ),
             text_color="#CFCFCF",
-            wraplength=460,
+            wraplength=500,
+            font=ui_font(12),
         )
         self.youtube_note_label.pack(anchor="w", padx=18, pady=(10, 8))
 
@@ -303,8 +348,9 @@ class SettingsWindow(ctk.CTkToplevel):
             youtube_card,
             text="",
             text_color="#CFCFCF",
-            wraplength=460,
+            wraplength=500,
             justify="left",
+            font=ui_font(12),
         )
         self.youtube_status_message_label.pack(anchor="w", padx=18, pady=(0, 8))
 
@@ -316,6 +362,8 @@ class SettingsWindow(ctk.CTkToplevel):
             hover_color="#FF4D6D",
             text_color=TEXT,
             corner_radius=14,
+            height=38,
+            font=font_tuple(13, "bold"),
         ).pack(fill="x", padx=18, pady=(0, 16))
         self._refresh_youtube_status()
         self._set_youtube_editor_visible(self.edit_youtube_api_key)
@@ -325,7 +373,7 @@ class SettingsWindow(ctk.CTkToplevel):
             twitcasting_card,
             text="TwitCasting API設定",
             text_color=TEXT,
-            font=ctk.CTkFont(size=18, weight="bold"),
+            font=ui_font(17, "bold"),
         ).pack(anchor="w", padx=18, pady=(16, 10))
 
         self.twitcasting_status_label = ctk.CTkLabel(
@@ -333,7 +381,7 @@ class SettingsWindow(ctk.CTkToplevel):
             text="",
             text_color=TEXT,
             anchor="w",
-            font=ctk.CTkFont(size=14, weight="bold"),
+            font=ui_font(13, "bold"),
         )
         self.twitcasting_status_label.pack(fill="x", padx=18, pady=(0, 10))
 
@@ -373,7 +421,8 @@ class SettingsWindow(ctk.CTkToplevel):
             twitcasting_card,
             text="TwitCasting Access Tokenは再表示しません。空欄で保存しても既存の保存値は消しません。",
             text_color="#CFCFCF",
-            wraplength=460,
+            wraplength=500,
+            font=ui_font(12),
         )
         self.twitcasting_note_label.pack(anchor="w", padx=18, pady=(10, 8))
 
@@ -381,8 +430,9 @@ class SettingsWindow(ctk.CTkToplevel):
             twitcasting_card,
             text="",
             text_color="#CFCFCF",
-            wraplength=460,
+            wraplength=500,
             justify="left",
+            font=ui_font(12),
         )
         self.twitcasting_status_message_label.pack(anchor="w", padx=18, pady=(0, 8))
 
@@ -394,6 +444,8 @@ class SettingsWindow(ctk.CTkToplevel):
             hover_color="#FF4D6D",
             text_color=TEXT,
             corner_radius=14,
+            height=38,
+            font=font_tuple(13, "bold"),
         ).pack(fill="x", padx=18, pady=(0, 16))
         self._refresh_twitcasting_status()
         self._set_twitcasting_editor_visible(self.edit_twitcasting_access_token)
@@ -404,7 +456,7 @@ class SettingsWindow(ctk.CTkToplevel):
             text="次回起動時も設定画面を表示する",
             variable=self.first_run_var,
             progress_color="#FF8FC7",
-            button_color=YELLOW,
+            button_color=STAR,
             text_color=TEXT,
         ).pack(anchor="w", padx=18, pady=(16, 8))
 
@@ -413,16 +465,44 @@ class SettingsWindow(ctk.CTkToplevel):
             text="通知音を鳴らす",
             variable=self.sound_enabled_var,
             progress_color="#FF8FC7",
-            button_color=YELLOW,
+            button_color=STAR,
             text_color=TEXT,
         ).pack(anchor="w", padx=18, pady=(8, 8))
+
+        ctk.CTkLabel(
+            misc_card,
+            text="独自ポップアップの表示位置",
+            text_color=TEXT,
+            font=ui_font(13, "bold"),
+        ).pack(anchor="w", padx=18, pady=(10, 6))
+        ctk.CTkOptionMenu(
+            misc_card,
+            values=list(POPUP_POSITION_LABELS.values()),
+            variable=self.popup_position_var,
+            fg_color=BG_ELEVATED,
+            button_color=STAR,
+            button_hover_color="#FFF3B0",
+            text_color=TEXT,
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color="#3A3342",
+            dropdown_text_color=TEXT,
+            height=38,
+            corner_radius=14,
+            font=font_tuple(13, "bold"),
+        ).pack(fill="x", padx=18, pady=(0, 8))
 
         ctk.CTkButton(
             misc_card,
             text="通知テスト",
             command=self._test_notification,
             **SECONDARY_BUTTON_STYLE,
-        ).pack(fill="x", padx=18, pady=(10, 16))
+        ).pack(fill="x", padx=18, pady=(10, 8))
+        ctk.CTkButton(
+            misc_card,
+            text="このアプリについて",
+            command=self._open_about,
+            **SECONDARY_BUTTON_STYLE,
+        ).pack(fill="x", padx=18, pady=(0, 16))
 
     def _build_footer(self) -> None:
         footer = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
@@ -433,21 +513,35 @@ class SettingsWindow(ctk.CTkToplevel):
             footer,
             text="保存",
             command=self._save,
-            height=42,
+            height=BUTTON_HEIGHT,
             **BUTTON_STYLE,
         ).grid(row=0, column=0, padx=(0, 8), sticky="ew")
         ctk.CTkButton(
             footer,
             text="キャンセル",
             command=self.destroy,
-            height=42,
+            height=BUTTON_HEIGHT,
             **SECONDARY_BUTTON_STYLE,
         ).grid(row=0, column=1, padx=(8, 0), sticky="ew")
 
     def _card(self, parent: ctk.CTkBaseClass) -> ctk.CTkFrame:
-        card = ctk.CTkFrame(parent, fg_color=BG_SOFT, corner_radius=18)
-        card.pack(fill="x", padx=8, pady=8)
+        card = ctk.CTkFrame(
+            parent,
+            fg_color=BG_CARD,
+            corner_radius=18,
+            border_width=1,
+            border_color=BORDER,
+        )
+        card.pack(fill="x", padx=8, pady=7)
         return card
+
+    def _apply_window_icon(self) -> None:
+        if not self.app_icon_file or not self.app_icon_file.exists():
+            return
+        try:
+            self.iconbitmap(str(self.app_icon_file))
+        except tkinter.TclError:
+            pass
 
     def _on_interval_change(self, _: float) -> None:
         value = int(self.interval_var.get())
@@ -465,12 +559,12 @@ class SettingsWindow(ctk.CTkToplevel):
         if self.client_id_status_label:
             self.client_id_status_label.configure(
                 text=f"Client ID：{'保存済み' if self.has_client_id else '未保存'}",
-                text_color=YELLOW if self.has_client_id else "#FF8FA3",
+                text_color=STAR if self.has_client_id else "#FF8FA3",
             )
         if self.client_secret_status_label:
             self.client_secret_status_label.configure(
                 text=f"Client Secret：{'保存済み' if self.has_client_secret else '未保存'}",
-                text_color=YELLOW if self.has_client_secret else "#FF8FA3",
+                text_color=STAR if self.has_client_secret else "#FF8FA3",
             )
 
     def _toggle_credentials_editor(self) -> None:
@@ -512,7 +606,7 @@ class SettingsWindow(ctk.CTkToplevel):
         if self.connection_status_label:
             self.connection_status_label.configure(
                 text=message,
-                text_color=YELLOW if ok else "#FF8FA3",
+                text_color=STAR if ok else "#FF8FA3",
             )
         self._refresh_credential_status()
 
@@ -543,7 +637,7 @@ class SettingsWindow(ctk.CTkToplevel):
         if self.youtube_status_label:
             self.youtube_status_label.configure(
                 text=f"YouTube APIキー：{'保存済み' if self.has_youtube_api_key else '未保存'}",
-                text_color=YELLOW if self.has_youtube_api_key else "#FF8FA3",
+                text_color=STAR if self.has_youtube_api_key else "#FF8FA3",
             )
 
     def _toggle_youtube_editor(self) -> None:
@@ -585,7 +679,7 @@ class SettingsWindow(ctk.CTkToplevel):
         if self.youtube_status_message_label:
             self.youtube_status_message_label.configure(
                 text=message,
-                text_color=YELLOW if ok else "#FF8FA3",
+                text_color=STAR if ok else "#FF8FA3",
             )
         self._refresh_youtube_status()
 
@@ -620,7 +714,7 @@ class SettingsWindow(ctk.CTkToplevel):
                     "TwitCasting Access Token："
                     f"{'保存済み' if self.has_twitcasting_access_token else '未保存'}"
                 ),
-                text_color=YELLOW if self.has_twitcasting_access_token else "#FF8FA3",
+                text_color=STAR if self.has_twitcasting_access_token else "#FF8FA3",
             )
 
     def _toggle_twitcasting_editor(self) -> None:
@@ -664,7 +758,7 @@ class SettingsWindow(ctk.CTkToplevel):
         if self.twitcasting_status_message_label:
             self.twitcasting_status_message_label.configure(
                 text=message,
-                text_color=YELLOW if ok else "#FF8FA3",
+                text_color=STAR if ok else "#FF8FA3",
             )
         self._refresh_twitcasting_status()
 
@@ -689,6 +783,9 @@ class SettingsWindow(ctk.CTkToplevel):
         self.config["check_interval_seconds"] = int(self.interval_var.get())
         self.config["first_run"] = bool(self.first_run_var.get())
         self.config["notification_sound_enabled"] = bool(self.sound_enabled_var.get())
+        self.config["popup_position"] = self._popup_position_value(
+            self.popup_position_var.get()
+        )
         kick = self.config.setdefault("kick", {})
         service_name = str(kick.get("service_name", "stream-popup-notifier"))
         secret_store = SecretStore(service_name)
@@ -737,10 +834,119 @@ class SettingsWindow(ctk.CTkToplevel):
             streamer_name="ふんわり配信者",
             is_live=True,
             live_id="test-live",
-            title="v0.2の通知テストです",
+            title=f"{APP_VERSION}の通知テストです",
             url="https://kick.com/",
             thumbnail_url=None,
             checked_at="",
         )
         self.notify_native(status)
-        self.notify_popup(status, bool(self.sound_enabled_var.get()))
+        self.notify_popup(
+            status,
+            bool(self.sound_enabled_var.get()),
+            self._popup_position_value(self.popup_position_var.get()),
+        )
+
+    def _open_about(self) -> None:
+        AboutWindow(self, app_icon_file=self.app_icon_file, decor_dir=self.decor_dir)
+
+    def _popup_position_label(self, value: str) -> str:
+        return POPUP_POSITION_LABELS.get(value, POPUP_POSITION_LABELS["bottom_right"])
+
+    def _popup_position_value(self, label: str) -> str:
+        for value, display_label in POPUP_POSITION_LABELS.items():
+            if display_label == label:
+                return value
+        return "bottom_right"
+
+
+class AboutWindow(ctk.CTkToplevel):
+    def __init__(
+        self,
+        master: tkinter.Misc,
+        app_icon_file: Path | None = None,
+        decor_dir: Path | None = None,
+    ) -> None:
+        super().__init__(master)
+        apply_window_typography(self)
+        self.app_icon_file = app_icon_file
+        self.decor_dir = decor_dir
+        self.logger = logging.getLogger("stream_popup_notifier")
+        self.decor_image: ctk.CTkImage | None = None
+        self.title("このアプリについて")
+        self.configure(fg_color=BG)
+        self.geometry("460x380")
+        self.resizable(False, False)
+        self.transient(master)
+        self.grab_set()
+        self._apply_window_icon()
+        self._build()
+
+    def _build(self) -> None:
+        card = ctk.CTkFrame(
+            self,
+            fg_color=BG_CARD,
+            corner_radius=22,
+            border_width=1,
+            border_color=GLOW_BORDER,
+        )
+        card.pack(fill="both", expand=True, padx=18, pady=18)
+
+        self.decor_image = load_decor_image(
+            self.decor_dir,
+            size=(86, 54),
+            logger=self.logger,
+            preferred_names=("kumo_Sm.png", "kumo01.png", "wingL.png"),
+        )
+        if self.decor_image:
+            ctk.CTkLabel(card, text="", image=self.decor_image).pack(pady=(18, 4))
+        else:
+            ctk.CTkLabel(
+                card,
+                text="✦",
+                text_color=STAR,
+                font=ui_font(20, "bold"),
+            ).pack(pady=(20, 6))
+
+        ctk.CTkLabel(
+            card,
+            text=APP_NAME,
+            text_color=TEXT,
+            font=ui_font(23, "bold"),
+        ).pack(pady=(0, 2))
+        ctk.CTkLabel(
+            card,
+            text=APP_VERSION,
+            text_color=SOFT_GLOW,
+            font=ui_font(14, "bold"),
+        ).pack(pady=(0, 16))
+
+        lines = [
+            f"対応：{SUPPORTED_PLATFORMS}",
+            "APIキーやTokenは各自のPCのkeyringに保存されます。",
+            "配布はGitHub Releaseで行っています。",
+        ]
+        for line in lines:
+            ctk.CTkLabel(
+                card,
+                text=line,
+                text_color=TEXT_MUTED,
+                wraplength=340,
+                justify="center",
+                font=ui_font(13),
+            ).pack(padx=24, pady=4)
+
+        ctk.CTkButton(
+            card,
+            text="閉じる",
+            command=self.destroy,
+            height=BUTTON_HEIGHT,
+            **BUTTON_STYLE,
+        ).pack(fill="x", padx=32, pady=(22, 20))
+
+    def _apply_window_icon(self) -> None:
+        if not self.app_icon_file or not self.app_icon_file.exists():
+            return
+        try:
+            self.iconbitmap(str(self.app_icon_file))
+        except tkinter.TclError:
+            pass

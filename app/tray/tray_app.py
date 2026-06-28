@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import logging
 import threading
+from pathlib import Path
 from typing import Protocol
 
 import pystray
 from PIL import Image, ImageDraw
 
-from app.ui.theme import BG, PINK, YELLOW
+from app.ui.theme import BG, BG_CARD, GLOW_BORDER, PINK, STAR
 
 
 class TrayController(Protocol):
@@ -21,9 +22,15 @@ class TrayController(Protocol):
 
 
 class TrayApp:
-    def __init__(self, controller: TrayController, logger: logging.Logger) -> None:
+    def __init__(
+        self,
+        controller: TrayController,
+        logger: logging.Logger,
+        icon_file: Path | None = None,
+    ) -> None:
         self.controller = controller
         self.logger = logger
+        self.icon_file = icon_file
         self.icon: pystray.Icon | None = None
         self._thread: threading.Thread | None = None
 
@@ -76,20 +83,21 @@ class TrayApp:
         return "通知を再開" if self.controller.is_notifications_paused() else "通知を一時停止"
 
     def _create_icon(self) -> Image.Image:
+        if self.icon_file and self.icon_file.exists():
+            try:
+                return Image.open(self.icon_file).convert("RGBA").resize((64, 64), Image.Resampling.LANCZOS)
+            except Exception:
+                self.logger.exception("トレイアイコンの読み込みに失敗しました")
+
         image = Image.new("RGBA", (64, 64), BG)
         draw = ImageDraw.Draw(image)
-        draw.rounded_rectangle((6, 6, 58, 58), radius=14, fill=PINK)
-        points = [
-            (32, 13),
-            (37, 26),
-            (51, 26),
-            (40, 35),
-            (44, 49),
-            (32, 41),
-            (20, 49),
-            (24, 35),
-            (13, 26),
-            (27, 26),
-        ]
-        draw.polygon(points, fill=YELLOW)
+        draw.rounded_rectangle((5, 5, 59, 59), radius=14, fill=BG_CARD, outline=GLOW_BORDER, width=2)
+        draw.ellipse((12, 31, 30, 49), fill="#FFF7F1")
+        draw.ellipse((24, 24, 45, 50), fill="#FFF7F1")
+        draw.ellipse((39, 32, 55, 49), fill="#FFF7F1")
+        draw.rounded_rectangle((16, 39, 52, 52), radius=7, fill="#FFF7F1")
+        draw.ellipse((38, 12, 56, 30), fill=PINK)
+        draw.polygon([(49, 17), (49, 25), (56, 21)], fill="#FFFFFF")
+        points = [(20, 11), (23, 19), (31, 19), (25, 24), (27, 32), (20, 27), (13, 32), (15, 24), (9, 19), (17, 19)]
+        draw.polygon(points, fill=STAR)
         return image

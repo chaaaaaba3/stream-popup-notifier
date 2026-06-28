@@ -103,13 +103,23 @@ class AppController:
             "delete_streamer": self.delete_streamer,
             "shutdown": self.shutdown,
         }
-        self.window = MainWindow(callbacks=callbacks, log_file=self.storage.paths.log_file)
-        self.native_notifier = NativeNotifier(self.logger)
+        self.window = MainWindow(
+            callbacks=callbacks,
+            log_file=self.storage.paths.log_file,
+            app_icon_file=self.storage.paths.app_icon_file,
+            decor_dir=self.storage.paths.decor_dir,
+        )
+        self.native_notifier = NativeNotifier(
+            self.logger,
+            app_icon_file=self.storage.paths.app_icon_file,
+        )
         self.sound_player = NotificationSoundPlayer(self.storage.paths, self.logger)
         self.popup_notifier = PopupNotifier(
             self.window,
             self.logger,
             default_thumbnail_path=self.storage.paths.default_thumbnail_file,
+            decor_dir=self.storage.paths.decor_dir,
+            position_getter=lambda: str(self.config.get("popup_position", "bottom_right")),
             on_popup_shown=self._on_custom_popup_shown,
         )
         self.scheduler = MonitorScheduler(
@@ -117,7 +127,7 @@ class AppController:
             self._check_all_streamers,
             self.logger,
         )
-        self.tray = TrayApp(self, self.logger)
+        self.tray = TrayApp(self, self.logger, icon_file=self.storage.paths.app_icon_file)
         self.window.after(50, self._drain_ui_queue)
 
     def _log_storage_repairs(self) -> None:
@@ -233,6 +243,8 @@ class AppController:
                 test_twitcasting_api=self.test_twitcasting_api_connection,
                 notify_native=self.native_notifier.notify,
                 notify_popup=self.notify_test_popup,
+                app_icon_file=self.storage.paths.app_icon_file,
+                decor_dir=self.storage.paths.decor_dir,
             )
 
         self.call_ui(show)
@@ -365,8 +377,17 @@ class AppController:
     def open_log_window(self) -> None:
         self.call_ui(self.window.open_log_window)
 
-    def notify_test_popup(self, status: LiveStatus, sound_enabled: bool) -> None:
-        self.popup_notifier.notify(status, sound_enabled=sound_enabled)
+    def notify_test_popup(
+        self,
+        status: LiveStatus,
+        sound_enabled: bool,
+        popup_position: str | None = None,
+    ) -> None:
+        self.popup_notifier.notify(
+            status,
+            sound_enabled=sound_enabled,
+            popup_position=popup_position,
+        )
 
     def save_streamer(
         self,

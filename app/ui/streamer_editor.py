@@ -2,10 +2,21 @@ from __future__ import annotations
 
 import tkinter
 from collections.abc import Callable
+from pathlib import Path
 
 import customtkinter as ctk
 
-from app.ui.theme import BG, BG_SOFT, BUTTON_STYLE, SECONDARY_BUTTON_STYLE, TEXT
+from app.ui.theme import (
+    BG,
+    BG_CARD,
+    BUTTON_HEIGHT,
+    BUTTON_STYLE,
+    SECONDARY_BUTTON_STYLE,
+    STAR,
+    TEXT,
+    apply_window_typography,
+    ui_font,
+)
 
 
 class StreamerEditor(ctk.CTkToplevel):
@@ -15,16 +26,20 @@ class StreamerEditor(ctk.CTkToplevel):
         *,
         on_save: Callable[[str | None, str, str, str, bool, bool, str], bool],
         streamer: dict | None = None,
+        app_icon_file: Path | None = None,
     ) -> None:
         super().__init__(master)
+        apply_window_typography(self)
         self.on_save = on_save
         self.streamer = streamer
+        self.app_icon_file = app_icon_file
         self.title("配信者を編集" if streamer else "配信者を追加")
         self.configure(fg_color=BG)
-        self.geometry("460x500")
+        self.geometry("500x600")
         self.resizable(False, False)
         self.transient(master)
         self.grab_set()
+        self._apply_window_icon()
 
         platform = (streamer or {}).get("platform", "kick")
         platform_label = {
@@ -46,14 +61,14 @@ class StreamerEditor(ctk.CTkToplevel):
     def _build(self) -> None:
         self._build_footer()
 
-        card = ctk.CTkScrollableFrame(self, fg_color=BG_SOFT, corner_radius=18)
-        card.pack(fill="both", expand=True, padx=18, pady=(18, 8), side="top")
+        card = ctk.CTkScrollableFrame(self, fg_color=BG_CARD, corner_radius=20)
+        card.pack(fill="both", expand=True, padx=20, pady=(20, 10), side="top")
 
         ctk.CTkLabel(
             card,
             text="配信者",
             text_color=TEXT,
-            font=ctk.CTkFont(size=22, weight="bold"),
+            font=ui_font(22, "bold"),
         ).pack(anchor="w", padx=20, pady=(20, 10))
 
         ctk.CTkLabel(card, text="プラットフォーム", text_color=TEXT).pack(
@@ -65,10 +80,10 @@ class StreamerEditor(ctk.CTkToplevel):
             variable=self.platform_var,
             command=self._on_platform_change,
             fg_color="#FF8FC7",
-            button_color="#FFE98A",
-            button_hover_color="#FFF1A8",
+            button_color=STAR,
+            button_hover_color="#FFF7C8",
             text_color=TEXT,
-            dropdown_fg_color=BG_SOFT,
+            dropdown_fg_color=BG_CARD,
         ).pack(fill="x", padx=20)
 
         self.identifier_label = ctk.CTkLabel(card, text="", text_color=TEXT)
@@ -99,7 +114,7 @@ class StreamerEditor(ctk.CTkToplevel):
             text="有効",
             variable=self.enabled_var,
             progress_color="#FF8FC7",
-            button_color="#FFE98A",
+            button_color=STAR,
             text_color=TEXT,
         ).pack(anchor="w", padx=20, pady=(16, 6))
 
@@ -108,7 +123,7 @@ class StreamerEditor(ctk.CTkToplevel):
             text="お気に入り",
             variable=self.favorite_var,
             progress_color="#FF8FC7",
-            button_color="#FFE98A",
+            button_color=STAR,
             text_color=TEXT,
         ).pack(anchor="w", padx=20, pady=(4, 8))
 
@@ -124,23 +139,31 @@ class StreamerEditor(ctk.CTkToplevel):
 
         self.identifier_entry.focus_set()
 
+    def _apply_window_icon(self) -> None:
+        if not self.app_icon_file or not self.app_icon_file.exists():
+            return
+        try:
+            self.iconbitmap(str(self.app_icon_file))
+        except tkinter.TclError:
+            pass
+
     def _build_footer(self) -> None:
         button_row = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
-        button_row.pack(fill="x", padx=18, pady=(0, 18), side="bottom")
+        button_row.pack(fill="x", padx=20, pady=(0, 18), side="bottom")
         button_row.grid_columnconfigure((0, 1), weight=1, uniform="editor_buttons")
 
         ctk.CTkButton(
             button_row,
             text="保存",
             command=self._save,
-            height=42,
+            height=BUTTON_HEIGHT,
             **BUTTON_STYLE,
         ).grid(row=0, column=0, padx=(0, 8), sticky="ew")
         ctk.CTkButton(
             button_row,
             text="キャンセル",
             command=self.destroy,
-            height=42,
+            height=BUTTON_HEIGHT,
             **SECONDARY_BUTTON_STYLE,
         ).grid(row=0, column=1, padx=(8, 0), sticky="ew")
 
@@ -164,14 +187,14 @@ class StreamerEditor(ctk.CTkToplevel):
             labels = {
                 "kick": "Kick URL または slug",
                 "youtube": "YouTubeチャンネルID または @handle URL",
-                "twitcasting": "TwitCasting URL または screen_id",
+                "twitcasting": "TwitCasting URL または ID",
             }
             self.identifier_label.configure(text=labels[platform])
         if self.identifier_entry:
             placeholders = {
                 "kick": "例: https://kick.com/example または example",
                 "youtube": "例: UCxxxxxxxxxxxxxxxxxxxxxx または https://www.youtube.com/@example",
-                "twitcasting": "例: https://twitcasting.tv/example または example",
+                "twitcasting": "例: https://twitcasting.tv/example または c:example",
             }
             self.identifier_entry.configure(placeholder_text=placeholders[platform])
 
