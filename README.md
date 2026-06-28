@@ -1,5 +1,11 @@
 # Stream Popup Notifier v0.7.0
 
+Current version: v0.7.0
+Supported platforms: Kick / YouTube / TwitCasting
+Distribution: Windows installer and ZIP releases
+Security: API keys and tokens are stored in OS keyring, not JSON
+Architecture: provider-based platform modules
+
 Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.7.0では、夜のデスクトップでも見やすいゆめふわ系デザイン、Windowsで読みやすい日本語フォント、整列したボタンと配信者カード、アプリアイコン、トレイアイコン、通知ポップアップの見た目を強化しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
 
 ## 機能
