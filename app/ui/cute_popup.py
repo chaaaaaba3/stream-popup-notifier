@@ -60,6 +60,7 @@ class CutePopup(ctk.CTkToplevel):
         self.geometry(f"{self.WIDTH}x{self.HEIGHT}")
         self.resizable(False, False)
         self.attributes("-topmost", True)
+        self.after(1800, self._release_topmost)
 
         self._thumbnail_label: ctk.CTkLabel | None = None
         self._thumbnail_image: ctk.CTkImage | None = None
@@ -70,6 +71,13 @@ class CutePopup(ctk.CTkToplevel):
         self._set_thumbnail(self._load_default_thumbnail())
         if status.thumbnail_url:
             self._load_thumbnail_async(status.thumbnail_url)
+
+    def _release_topmost(self) -> None:
+        try:
+            if self.winfo_exists():
+                self.attributes("-topmost", False)
+        except tkinter.TclError:
+            pass
 
     def _build(self) -> None:
         frame = ctk.CTkFrame(

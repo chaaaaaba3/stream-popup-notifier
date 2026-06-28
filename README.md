@@ -1,12 +1,12 @@
-# Stream Popup Notifier v0.7.0
+# Stream Popup Notifier v0.7.1
 
-Current version: v0.7.0
+Current version: v0.7.1
 Supported platforms: Kick / YouTube / TwitCasting
 Distribution: Windows installer and ZIP releases
 Security: API keys and tokens are stored in OS keyring, not JSON
 Architecture: provider-based platform modules
 
-Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.7.0では、夜のデスクトップでも見やすいゆめふわ系デザイン、Windowsで読みやすい日本語フォント、整列したボタンと配信者カード、アプリアイコン、トレイアイコン、通知ポップアップの見た目を強化しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
+Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.7.1では、v0.7.0のゆめふわ系デザインを維持しながら、独自ポップアップの前面固定と連続表示時の挙動を安定化しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
 
 ## 機能
 
@@ -103,7 +103,7 @@ cd stream_popup_notifier
 作成されるZIP:
 
 ```text
-release/StreamPopupNotifier_v0.7.0_windows.zip
+release/StreamPopupNotifier_v0.7.1_windows.zip
 ```
 
 ZIPを展開すると `StreamPopupNotifier` フォルダができます。その中の `StreamPopupNotifier.exe` をダブルクリックして起動してください。ZIPには開発中の `data` や `logs` を入れません。必要な `data/config.json`、`data/streamers.json`、`data/state.json`、`logs/app.log` は初回起動時にアプリが作成します。
@@ -123,7 +123,7 @@ cd stream_popup_notifier
 `build_installer.bat` は `dist/StreamPopupNotifier/StreamPopupNotifier.exe` がない場合、先に `build_windows.bat` を実行します。その後、Inno Setupの `ISCC.exe` をPATHまたは標準的なインストール場所から探して、以下を作成します。
 
 ```text
-release/StreamPopupNotifier_v0.7.0_setup_windows.exe
+release/StreamPopupNotifier_v0.7.1_setup_windows.exe
 ```
 
 インストーラー版の既定インストール先は以下です。
@@ -134,9 +134,9 @@ release/StreamPopupNotifier_v0.7.0_setup_windows.exe
 
 管理者権限なしで扱いやすい場所を使います。インストーラーには個人の `data/config.json`、`data/streamers.json`、`data/state.json`、`logs/app.log`、APIキーやTokenは含めません。初回起動時に必要な `data` と `logs` はアプリが作成します。既にインストール先に `data` や `logs` がある場合も、インストーラーはそれらを上書きしません。
 
-インストール時はスタートメニューショートカットを作成します。デスクトップショートカットはインストーラー内の選択項目をONにした場合だけ作成します。Windows起動時の自動起動はv0.7.0でも追加していません。
+インストール時はスタートメニューショートカットを作成します。デスクトップショートカットはインストーラー内の選択項目をONにした場合だけ作成します。Windows起動時の自動起動はv0.7.1でも追加していません。
 
-コード署名はまだ行っていないため、友人に渡した時や初回実行時にWindows SmartScreenの警告が出る可能性があります。配布する場合は、GitHub Releaseに `StreamPopupNotifier_v0.7.0_setup_windows.exe` と `StreamPopupNotifier_v0.7.0_windows.zip` の両方を置くと選びやすいです。
+コード署名はまだ行っていないため、友人に渡した時や初回実行時にWindows SmartScreenの警告が出る可能性があります。配布する場合は、GitHub Releaseに `StreamPopupNotifier_v0.7.1_setup_windows.exe` と `StreamPopupNotifier_v0.7.1_windows.zip` の両方を置くと選びやすいです。
 
 ## インストーラー版とZIP版の違い
 
@@ -264,6 +264,14 @@ v0.6.0ではInno Setup用の `installer/StreamPopupNotifier.iss` と `build_inst
 - アンインストール後に必要ならkeyring情報を手動削除できる
 - `logs/app.log` にAPIキーやTokenが出ない
 
+## v0.7.1のポップアップ安定化
+
+v0.7.1では、v0.7.0の見た目を維持したまま、独自ポップアップのマウス操作とフォーカス挙動を安定化しました。
+
+通知テストや短時間の連続通知でポップアップが複数重なりすぎないよう、新しい独自ポップアップを出す前に既存のポップアップを閉じます。また、表示直後だけ前面に出し、その後は `topmost` を解除して他の作業を邪魔しにくくしています。
+
+OS標準通知の表示位置や動作はWindows側の通知設定に従います。v0.7.1で調整しているのは、アプリ独自のcustomtkinter製ポップアップです。
+
 ## v0.7.0の見た目強化
 
 v0.7.0では、ピンク、暗め背景、白文字を維持しながら、白い雲、天使の羽、きらめき、やわらかい光を取り入れたゆめふわ系デザインに寄せています。派手さより可読性を優先し、Windowsで自然に読める日本語フォント、揃ったボタン寸法、余白を広めに取った配信者カードへ調整しています。
@@ -329,7 +337,7 @@ v0.4.1では `package_windows.bat` を追加し、`dist/StreamPopupNotifier` を
 - トレイメニューの「完全終了」でプロセスが残らない
 - メイン画面右上の「完全終了」でプロセスが残らない
 - `logs/app.log` にAPIキー、Client Secret、Access Token、Bearerトークンが出ない
-- `release/StreamPopupNotifier_v0.7.0_windows.zip` を展開してexeを起動できる
+- `release/StreamPopupNotifier_v0.7.1_windows.zip` を展開してexeを起動できる
 
 トラブル時は、まず `logs/app.log` を確認してください。配信チェックや通知、JSON修復、完全終了のログが残ります。
 
@@ -391,7 +399,7 @@ git diff --stat
 git ls-files
 ```
 
-友人に渡すインストーラーやZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.7.0_setup_windows.exe` と `release/StreamPopupNotifier_v0.7.0_windows.zip` を添付する運用が向いています。
+友人に渡すインストーラーやZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.7.1_setup_windows.exe` と `release/StreamPopupNotifier_v0.7.1_windows.zip` を添付する運用が向いています。
 
 ## v0.2の表示と通知
 
@@ -421,4 +429,4 @@ keyringに保存したKick API情報、YouTube APIキー、TwitCasting Access To
 
 ## 注意
 
-まずはテスト用途のv0.7.0アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。
+まずはテスト用途のv0.7.1アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。

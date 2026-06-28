@@ -26,6 +26,7 @@ class PopupNotifier:
         self.decor_dir = decor_dir
         self.position_getter = position_getter
         self.on_popup_shown = on_popup_shown
+        self.active_popup: CutePopup | None = None
 
     def notify(
         self,
@@ -46,14 +47,37 @@ class PopupNotifier:
             position = popup_position
             if not position and self.position_getter:
                 position = self.position_getter()
-            CutePopup(
+            self._close_active_popup()
+            popup = CutePopup(
                 self.root,
                 status,
                 self.default_thumbnail_path,
                 decor_dir=self.decor_dir,
                 popup_position=position or "bottom_right",
             )
+            self.active_popup = popup
+            popup.bind(
+                "<Destroy>",
+                lambda event, current=popup: self._clear_active_popup(current, event),
+                add="+",
+            )
             if self.on_popup_shown:
                 self.on_popup_shown(sound_enabled)
         except Exception:
             self.logger.exception("独自ポップアップの表示に失敗しました")
+
+    def _close_active_popup(self) -> None:
+        popup = self.active_popup
+        if not popup:
+            return
+        try:
+            if popup.winfo_exists():
+                popup.destroy()
+        except tkinter.TclError:
+            pass
+        finally:
+            self.active_popup = None
+
+    def _clear_active_popup(self, popup: CutePopup, event: tkinter.Event) -> None:
+        if event.widget is popup and self.active_popup is popup:
+            self.active_popup = None
