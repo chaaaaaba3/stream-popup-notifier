@@ -4,6 +4,7 @@
   "notification_sound_enabled": false,
   "notification_sound_file": "assets/notification.wav",
   "popup_position": "bottom_right",
+  "theme": "yumefuwa",
   "first_run": true,
   "kick": {
     "api_base_url": "https://api.kick.com/public/v1",
@@ -20,8 +21,13 @@
   },
   "twitcasting": {
     "api_base_url": "https://apiv2.twitcasting.tv",
+    "authorize_url": "https://apiv2.twitcasting.tv/oauth2/authorize",
+    "token_url": "https://apiv2.twitcasting.tv/oauth2/access_token",
     "service_name": "stream-popup-notifier",
     "access_token_key": "twitcasting_access_token",
+    "client_id_env": "TWITCASTING_CLIENT_ID",
+    "client_secret_env": "TWITCASTING_CLIENT_SECRET",
+    "redirect_uri_env": "TWITCASTING_REDIRECT_URI",
     "access_token_saved": false
   }
 }

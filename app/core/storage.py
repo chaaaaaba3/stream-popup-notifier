@@ -16,6 +16,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "notification_sound_enabled": False,
     "notification_sound_file": "assets/notification.wav",
     "popup_position": "bottom_right",
+    "theme": "yumefuwa",
     "first_run": True,
     "kick": {
         "api_base_url": "https://api.kick.com/public/v1",
@@ -32,8 +33,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
     "twitcasting": {
         "api_base_url": "https://apiv2.twitcasting.tv",
+        "authorize_url": "https://apiv2.twitcasting.tv/oauth2/authorize",
+        "token_url": "https://apiv2.twitcasting.tv/oauth2/access_token",
         "service_name": "stream-popup-notifier",
         "access_token_key": "twitcasting_access_token",
+        "client_id_env": "TWITCASTING_CLIENT_ID",
+        "client_secret_env": "TWITCASTING_CLIENT_SECRET",
+        "redirect_uri_env": "TWITCASTING_REDIRECT_URI",
         "access_token_saved": False,
     },
 }
@@ -110,6 +116,7 @@ class JsonStorage:
         config["check_interval_seconds"] = self._clamp_interval(
             config.get("check_interval_seconds", 60)
         )
+        config["theme"] = self._normalize_theme(config.get("theme"))
         with self._lock:
             self._write_json(self.paths.config_file, config)
 
@@ -215,6 +222,7 @@ class JsonStorage:
         defaults["check_interval_seconds"] = self._clamp_interval(
             defaults.get("check_interval_seconds", 60)
         )
+        defaults["theme"] = self._normalize_theme(defaults.get("theme"))
         return defaults
 
     def _clamp_interval(self, value: Any) -> int:
@@ -223,3 +231,14 @@ class JsonStorage:
         except (TypeError, ValueError):
             interval = 60
         return max(30, min(300, interval))
+
+    def _normalize_theme(self, value: Any) -> str:
+        if isinstance(value, str) and value in {
+            "yumefuwa",
+            "yumefuwa_light",
+            "yamikawa",
+            "simple_dark",
+            "retro_pc",
+        }:
+            return value
+        return "yumefuwa"

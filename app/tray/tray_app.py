@@ -8,7 +8,12 @@ from typing import Protocol
 import pystray
 from PIL import Image, ImageDraw
 
+from app.ui import theme as theme_module
 from app.ui.theme import BG, BG_CARD, GLOW_BORDER, PINK, STAR
+
+
+def _sync_theme_globals() -> None:
+    globals().update(theme_module.legacy_theme_values())
 
 
 class TrayController(Protocol):
@@ -83,6 +88,7 @@ class TrayApp:
         return "通知を再開" if self.controller.is_notifications_paused() else "通知を一時停止"
 
     def _create_icon(self) -> Image.Image:
+        _sync_theme_globals()
         if self.icon_file and self.icon_file.exists():
             try:
                 return Image.open(self.icon_file).convert("RGBA").resize((64, 64), Image.Resampling.LANCZOS)

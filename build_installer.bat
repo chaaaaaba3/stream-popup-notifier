@@ -64,7 +64,7 @@ if errorlevel 1 (
 
 echo.
 echo Installer build completed:
-echo release\StreamPopupNotifier_v0.7.1_setup_windows.exe
+echo release\StreamPopupNotifier_v0.8.0_setup_windows.exe
 echo.
 pause
 exit /b 0

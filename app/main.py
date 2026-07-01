@@ -35,6 +35,7 @@ from app.platforms.youtube import YouTubeProvider
 from app.tray.tray_app import TrayApp
 from app.ui.main_window import MainWindow
 from app.ui.settings_window import SettingsWindow
+from app.ui.theme import active_theme_label, set_active_theme
 
 
 MANUAL_CHECK_COOLDOWN_SECONDS = 15
@@ -60,6 +61,7 @@ class AppController:
         self.logger = setup_logging(self.storage.paths.log_file)
         self._log_storage_repairs()
         self.config = self.storage.load_config()
+        set_active_theme(str(self.config.get("theme", "yumefuwa")))
         self._log_storage_repairs()
         self.state = StateStore(self.storage)
         self.statuses: dict[str, LiveStatus] = {}
@@ -250,7 +252,9 @@ class AppController:
         self.call_ui(show)
 
     def save_config(self, config: dict[str, Any]) -> None:
+        previous_theme = str(self.config.get("theme", "yumefuwa"))
         self.config = config
+        set_active_theme(str(self.config.get("theme", "yumefuwa")))
         self.secret_store = SecretStore(self.config["kick"]["service_name"])
         self.youtube_secret_store = SecretStore(self.config["youtube"]["service_name"])
         self.twitcasting_secret_store = SecretStore(self.config["twitcasting"]["service_name"])
@@ -266,8 +270,14 @@ class AppController:
         self.twitcasting_provider.config = self.config["twitcasting"]
         self.twitcasting_provider.secrets = self.twitcasting_secret_store
         self.scheduler.set_interval(int(self.config.get("check_interval_seconds", 60)))
+        self.window.apply_runtime_theme()
         self.refresh_window()
-        self.window.set_message("設定を保存しました。")
+        if str(self.config.get("theme", "yumefuwa")) != previous_theme:
+            self.window.set_message(
+                f"設定を保存しました。テーマを「{active_theme_label()}」に変更しました。"
+            )
+        else:
+            self.window.set_message("設定を保存しました。")
         self.tray.refresh()
 
     def _sync_youtube_saved_state(self) -> None:
