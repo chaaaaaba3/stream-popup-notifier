@@ -86,8 +86,14 @@ if (-not (Test-Path -LiteralPath $venvPython)) {
 }
 
 Write-Host "Checking build dependencies..."
-& $venvPython -c "import customtkinter, pystray, httpx, keyring, PIL, plyer, PyInstaller" *> $null
-if ($LASTEXITCODE -eq 0) {
+try {
+    & $venvPython -c "import customtkinter, pystray, httpx, keyring, PIL, plyer, PyInstaller" *> $null
+    $dependenciesReady = $LASTEXITCODE -eq 0
+}
+catch {
+    $dependenciesReady = $false
+}
+if ($dependenciesReady) {
     Write-Host "Build dependencies are already installed."
 }
 else {

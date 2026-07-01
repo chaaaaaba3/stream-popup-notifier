@@ -1,6 +1,6 @@
 #define MyAppName "Stream Popup Notifier"
 #define MyAppExeName "StreamPopupNotifier.exe"
-#define MyAppVersion "0.8.0"
+#define MyAppVersion "0.9.0"
 #define MyAppPublisher "Stream Popup Notifier"
 
 [Setup]
@@ -12,7 +12,7 @@ DefaultDirName={localappdata}\Programs\StreamPopupNotifier
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\release
-OutputBaseFilename=StreamPopupNotifier_v0.8.0_setup_windows
+OutputBaseFilename=StreamPopupNotifier_v0.9.0_setup_windows
 #if FileExists("..\assets\app_icon.ico")
 SetupIconFile=..\assets\app_icon.ico
 #endif

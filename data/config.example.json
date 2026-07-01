@@ -29,5 +29,10 @@
     "client_secret_env": "TWITCASTING_CLIENT_SECRET",
     "redirect_uri_env": "TWITCASTING_REDIRECT_URI",
     "access_token_saved": false
+  },
+  "whowatch": {
+    "api_base_url": "https://api.whowatch.tv",
+    "min_request_interval_seconds": 300,
+    "experimental": true
   }
 }

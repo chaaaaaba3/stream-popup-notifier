@@ -467,6 +467,26 @@ class SettingsWindow(ctk.CTkToplevel):
         self._refresh_twitcasting_status()
         self._set_twitcasting_editor_visible(self.edit_twitcasting_access_token)
 
+        whowatch_card = self._card(container)
+        ctk.CTkLabel(
+            whowatch_card,
+            text="ふわっち試験的対応",
+            text_color=TEXT,
+            font=ui_font(17, "bold"),
+        ).pack(anchor="w", padx=18, pady=(16, 8))
+        ctk.CTkLabel(
+            whowatch_card,
+            text=(
+                "ふわっちは公式外部APIではなく、ログイン不要で取得できる公開Web情報を使って確認します。"
+                " ログインCookieや個人アカウント情報は使いません。仕様変更で検知できなくなる可能性があるため、"
+                "チェック間隔は5〜10分以上がおすすめです。"
+            ),
+            text_color=TEXT_MUTED,
+            wraplength=500,
+            justify="left",
+            font=ui_font(12),
+        ).pack(anchor="w", padx=18, pady=(0, 16))
+
         misc_card = self._card(container)
         ctk.CTkSwitch(
             misc_card,
@@ -1068,6 +1088,7 @@ class AboutWindow(ctk.CTkToplevel):
         lines = [
             f"対応：{SUPPORTED_PLATFORMS}",
             "APIキーやTokenは各自のPCのkeyringに保存されます。",
+            "ふわっちは公開Web情報を使った試験的対応です。",
             "配布はGitHub Releaseで行っています。",
         ]
         for line in lines:

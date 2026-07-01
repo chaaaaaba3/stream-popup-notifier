@@ -362,6 +362,7 @@ class MainWindow(ctk.CTk):
             or streamer.get("slug")
             or streamer.get("channel_id")
             or streamer.get("screen_id")
+            or streamer.get("user_path")
             or ""
         ).lower()
         return group, name
@@ -374,6 +375,9 @@ class MainWindow(ctk.CTk):
         if platform == "twitcasting":
             screen_id = streamer.get("screen_id", "")
             return f"https://twitcasting.tv/{screen_id}"
+        if platform == "whowatch":
+            user_path = streamer.get("user_path", "")
+            return f"https://whowatch.tv/profile/{user_path}"
         return f"https://kick.com/{streamer.get('slug', '')}"
 
     def _format_time(self, value: str) -> str:
@@ -660,6 +664,8 @@ class StreamerCard(ctk.CTkFrame):
             return f"YouTube ID: {channel_id}"
         if platform == "twitcasting":
             return f"twitcasting.tv/{streamer.get('screen_id', '')}"
+        if platform == "whowatch":
+            return f"whowatch.tv/{streamer.get('user_path', '')}"
         return f"kick.com/{streamer.get('slug', '')}"
 
     def _platform_colors(self, platform: str) -> tuple[str, str]:
