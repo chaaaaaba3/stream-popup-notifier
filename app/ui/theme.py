@@ -96,6 +96,7 @@ THEMES: dict[str, AppTheme] = {
             "kick": ("#FFE2F1", "#D95699"),
             "youtube": ("#FFE7F0", "#B34062"),
             "twitcasting": ("#D8F3FF", "#245E77"),
+            "whowatch": ("#FFF0C8", "#7A5200"),
             "default": ("#E8DDFF", "#5F3AA8"),
         },
         status_badges={
@@ -147,6 +148,7 @@ THEMES: dict[str, AppTheme] = {
             "kick": ("#FFE2F1", "#D95699"),
             "youtube": ("#FFE7F0", "#B34062"),
             "twitcasting": ("#D8F3FF", "#245E77"),
+            "whowatch": ("#FFF0C8", "#7A5200"),
             "default": ("#E8DDFF", "#5F3AA8"),
         },
         status_badges={
@@ -198,6 +200,7 @@ THEMES: dict[str, AppTheme] = {
             "kick": ("#FFBFE2", "#9F2F76"),
             "youtube": ("#FFC3D4", "#8F294A"),
             "twitcasting": ("#D8C7FF", "#4E2C8A"),
+            "whowatch": ("#FFE0A8", "#5A3B00"),
             "default": ("#E4D4FF", "#4E2C8A"),
         },
         status_badges={
@@ -249,6 +252,7 @@ THEMES: dict[str, AppTheme] = {
             "kick": ("#E7D2DF", "#8A3A65"),
             "youtube": ("#EACED5", "#87364A"),
             "twitcasting": ("#D3E3EA", "#315A68"),
+            "whowatch": ("#E8D8B7", "#5A4A27"),
             "default": ("#D8DCE6", "#46516A"),
         },
         status_badges={
@@ -300,6 +304,7 @@ THEMES: dict[str, AppTheme] = {
             "kick": ("#F4D4E3", "#8A2E5B"),
             "youtube": ("#F1D0D5", "#863246"),
             "twitcasting": ("#D5EAF2", "#24576B"),
+            "whowatch": ("#F6E2B7", "#684A12"),
             "default": ("#DCE4F5", "#2F4E83"),
         },
         status_badges={

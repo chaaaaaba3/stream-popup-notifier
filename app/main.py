@@ -31,6 +31,7 @@ from app.platforms.base import (
 )
 from app.platforms.kick import KickProvider
 from app.platforms.twitcasting import TwitCastingProvider
+from app.platforms.whowatch import WhowatchProvider
 from app.platforms.youtube import YouTubeProvider
 from app.tray.tray_app import TrayApp
 from app.ui.main_window import MainWindow
@@ -91,10 +92,15 @@ class AppController:
             self.twitcasting_secret_store,
             self.logger,
         )
+        self.whowatch_provider = WhowatchProvider(
+            self.config["whowatch"],
+            self.logger,
+        )
         self.providers = {
             "kick": self.kick_provider,
             "youtube": self.youtube_provider,
             "twitcasting": self.twitcasting_provider,
+            "whowatch": self.whowatch_provider,
         }
 
         callbacks = {
@@ -269,6 +275,7 @@ class AppController:
         self.youtube_provider.secrets = self.youtube_secret_store
         self.twitcasting_provider.config = self.config["twitcasting"]
         self.twitcasting_provider.secrets = self.twitcasting_secret_store
+        self.whowatch_provider.config = self.config["whowatch"]
         self.scheduler.set_interval(int(self.config.get("check_interval_seconds", 60)))
         self.window.apply_runtime_theme()
         self.refresh_window()
@@ -469,6 +476,7 @@ class AppController:
                             "slug": normalized_identifier if platform == "kick" else "",
                             "channel_id": normalized_identifier if platform == "youtube" else "",
                             "screen_id": normalized_identifier if platform == "twitcasting" else "",
+                            "user_path": normalized_identifier if platform == "whowatch" else "",
                             "display_name": saved_display_name,
                             "enabled": enabled,
                             "favorite": favorite,
@@ -485,6 +493,7 @@ class AppController:
                     "slug": normalized_identifier if platform == "kick" else "",
                     "channel_id": normalized_identifier if platform == "youtube" else "",
                     "screen_id": normalized_identifier if platform == "twitcasting" else "",
+                    "user_path": normalized_identifier if platform == "whowatch" else "",
                     "display_name": saved_display_name,
                     "enabled": enabled,
                     "favorite": favorite,
@@ -510,6 +519,8 @@ class AppController:
             return str(streamer.get("channel_id") or "")
         if platform == "twitcasting":
             return str(streamer.get("screen_id") or "")
+        if platform == "whowatch":
+            return str(streamer.get("user_path") or "")
         return str(streamer.get("slug") or "")
 
     def delete_streamer(self, streamer_id: str) -> None:

@@ -42,6 +42,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "redirect_uri_env": "TWITCASTING_REDIRECT_URI",
         "access_token_saved": False,
     },
+    "whowatch": {
+        "api_base_url": "https://api.whowatch.tv",
+        "min_request_interval_seconds": 300,
+        "experimental": True,
+    },
 }
 
 DEFAULT_STREAMERS: dict[str, Any] = {"streamers": []}
@@ -136,6 +141,7 @@ class JsonStorage:
                 item.setdefault("favorite", False)
                 item.setdefault("memo", "")
                 item.setdefault("screen_id", "")
+                item.setdefault("user_path", "")
                 normalized.append(item)
             return normalized
 

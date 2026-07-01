@@ -1,12 +1,12 @@
-# Stream Popup Notifier v0.8.0
+# Stream Popup Notifier v0.9.0
 
-Current version: v0.8.0
-Supported platforms: Kick / YouTube / TwitCasting
+Current version: v0.9.0
+Supported platforms: Kick / YouTube / TwitCasting / ふわっち
 Distribution: Windows installer and ZIP releases
 Security: API keys and tokens are stored in OS keyring, not JSON
 Architecture: provider-based platform modules
 
-Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.8.0では、既存のゆめふわ系デザインをThemeManagerへ整理し、設定画面からテーマを切り替えられるようにしています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
+Kick / YouTube / TwitCasting / ふわっち の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.9.0では、ふわっちを公開Web情報を使った試験的対応として追加しました。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
 
 ## 機能
 
@@ -16,6 +16,7 @@ Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ�
 - YouTubeチャンネルID、channel URL、handle URLで配信者を登録
 - YouTube登録時のチャンネル名自動取得
 - TwitCasting URL または screen_id で配信者を登録
+- ふわっちURL または ユーザーIDで配信者を登録（試験的対応）
 - 30〜300秒のチェック間隔
 - 配信開始時のOSネイティブ通知
 - customtkinter製の独自ポップアップ
@@ -40,6 +41,23 @@ Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ�
 - Inno SetupによるWindowsインストーラー作成
 - ゆめふわ系のアプリアイコンとトレイアイコン
 - 設定画面から開ける「このアプリについて」
+
+## v0.9.0のふわっち試験的対応
+
+v0.9.0では、ふわっちを試験的に追加しました。これは「ふわっち公式外部API対応」ではありません。ログイン不要で取得できる公開Web情報を使い、公開profileの `live` 情報から配信中かどうかを確認します。
+
+ふわっち対応ではログインCookie、個人アカウント情報、セッション情報は使いません。コメント取得、視聴参加系POST、アイテム関連処理、録画系処理も行いません。配信中の場合だけ公開live詳細を取得し、配信ID、配信者名、配信タイトル、配信URL、サムネイルURLを既存の通知へ渡します。
+
+ふわっちは公開Web情報を使った試験的対応のため、ふわっち側の仕様変更で検知できなくなる可能性があります。チェック間隔は最低でも5〜10分以上を推奨します。アプリ全体のチェック間隔が短い場合でも、ふわっちProvider側で同じ配信者への短時間連続アクセスを抑制します。取得失敗時もKick / YouTube / TwitCastingのチェックは止めません。
+
+登録例:
+
+```text
+https://whowatch.tv/profile/w:example
+https://whowatch.tv/w:example
+w:example
+t:example
+```
 
 ## v0.8.0のテーマ切り替え
 
@@ -118,7 +136,7 @@ cd stream_popup_notifier
 作成されるZIP:
 
 ```text
-release/StreamPopupNotifier_v0.8.0_windows.zip
+release/StreamPopupNotifier_v0.9.0_windows.zip
 ```
 
 ZIPを展開すると `StreamPopupNotifier` フォルダができます。その中の `StreamPopupNotifier.exe` をダブルクリックして起動してください。ZIPには開発中の `data` や `logs` を入れません。必要な `data/config.json`、`data/streamers.json`、`data/state.json`、`logs/app.log` は初回起動時にアプリが作成します。
@@ -138,7 +156,7 @@ cd stream_popup_notifier
 `build_installer.bat` は `dist/StreamPopupNotifier/StreamPopupNotifier.exe` がない場合、先に `build_windows.bat` を実行します。その後、Inno Setupの `ISCC.exe` をPATHまたは標準的なインストール場所から探して、以下を作成します。
 
 ```text
-release/StreamPopupNotifier_v0.8.0_setup_windows.exe
+release/StreamPopupNotifier_v0.9.0_setup_windows.exe
 ```
 
 インストーラー版の既定インストール先は以下です。
@@ -149,9 +167,9 @@ release/StreamPopupNotifier_v0.8.0_setup_windows.exe
 
 管理者権限なしで扱いやすい場所を使います。インストーラーには個人の `data/config.json`、`data/streamers.json`、`data/state.json`、`logs/app.log`、APIキーやTokenは含めません。初回起動時に必要な `data` と `logs` はアプリが作成します。既にインストール先に `data` や `logs` がある場合も、インストーラーはそれらを上書きしません。
 
-インストール時はスタートメニューショートカットを作成します。デスクトップショートカットはインストーラー内の選択項目をONにした場合だけ作成します。Windows起動時の自動起動はv0.8.0でも追加していません。
+インストール時はスタートメニューショートカットを作成します。デスクトップショートカットはインストーラー内の選択項目をONにした場合だけ作成します。Windows起動時の自動起動はv0.9.0でも追加していません。
 
-コード署名はまだ行っていないため、友人に渡した時や初回実行時にWindows SmartScreenの警告が出る可能性があります。配布する場合は、GitHub Releaseに `StreamPopupNotifier_v0.8.0_setup_windows.exe` と `StreamPopupNotifier_v0.8.0_windows.zip` の両方を置くと選びやすいです。
+コード署名はまだ行っていないため、友人に渡した時や初回実行時にWindows SmartScreenの警告が出る可能性があります。配布する場合は、GitHub Releaseに `StreamPopupNotifier_v0.9.0_setup_windows.exe` と `StreamPopupNotifier_v0.9.0_windows.zip` の両方を置くと選びやすいです。
 
 ## インストーラー版とZIP版の違い
 
@@ -406,7 +424,7 @@ v0.4.1では `package_windows.bat` を追加し、`dist/StreamPopupNotifier` を
 - トレイメニューの「完全終了」でプロセスが残らない
 - メイン画面右上の「完全終了」でプロセスが残らない
 - `logs/app.log` にAPIキー、Client Secret、Access Token、Bearerトークンが出ない
-- `release/StreamPopupNotifier_v0.8.0_windows.zip` を展開してexeを起動できる
+- `release/StreamPopupNotifier_v0.9.0_windows.zip` を展開してexeを起動できる
 
 トラブル時は、まず `logs/app.log` を確認してください。配信チェックや通知、JSON修復、完全終了のログが残ります。
 
@@ -468,7 +486,7 @@ git diff --stat
 git ls-files
 ```
 
-友人に渡すインストーラーやZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.8.0_setup_windows.exe` と `release/StreamPopupNotifier_v0.8.0_windows.zip` を添付する運用が向いています。
+友人に渡すインストーラーやZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.9.0_setup_windows.exe` と `release/StreamPopupNotifier_v0.9.0_windows.zip` を添付する運用が向いています。
 
 ## v0.2の表示と通知
 
@@ -498,4 +516,4 @@ keyringに保存したKick API情報、YouTube APIキー、TwitCasting Access To
 
 ## 注意
 
-まずはテスト用途のv0.8.0アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。
+まずはテスト用途のv0.9.0アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py`、ふわっち固有処理は `app/platforms/whowatch.py` に閉じ込めています。

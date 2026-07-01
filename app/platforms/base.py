@@ -10,6 +10,7 @@ PLATFORM_DISPLAY_NAMES = {
     "kick": "Kick",
     "youtube": "YouTube",
     "twitcasting": "TwitCasting",
+    "whowatch": "ふわっち",
 }
 
 

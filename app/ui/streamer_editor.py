@@ -52,6 +52,7 @@ class StreamerEditor(ctk.CTkToplevel):
         platform_label = {
             "youtube": "YouTube",
             "twitcasting": "TwitCasting",
+            "whowatch": "ふわっち",
         }.get(platform, "Kick")
         self.platform_var = tkinter.StringVar(value=platform_label)
         identifier_value = self._identifier_from_streamer(streamer or {})
@@ -83,7 +84,7 @@ class StreamerEditor(ctk.CTkToplevel):
         )
         ctk.CTkOptionMenu(
             card,
-            values=["Kick", "YouTube", "TwitCasting"],
+            values=["Kick", "YouTube", "TwitCasting", "ふわっち"],
             variable=self.platform_var,
             command=self._on_platform_change,
             fg_color=theme_module.get_theme().primary,
@@ -197,6 +198,7 @@ class StreamerEditor(ctk.CTkToplevel):
                 "kick": "Kick URL または slug",
                 "youtube": "YouTubeチャンネルID または @handle URL",
                 "twitcasting": "TwitCasting URL または ID",
+                "whowatch": "ふわっちURL または ユーザーID",
             }
             self.identifier_label.configure(text=labels[platform])
         if self.identifier_entry:
@@ -204,6 +206,7 @@ class StreamerEditor(ctk.CTkToplevel):
                 "kick": "例: https://kick.com/example または example",
                 "youtube": "例: UCxxxxxxxxxxxxxxxxxxxxxx または https://www.youtube.com/@example",
                 "twitcasting": "例: https://twitcasting.tv/example または c:example",
+                "whowatch": "例: https://whowatch.tv/profile/w:example または w:example",
             }
             self.identifier_entry.configure(placeholder_text=placeholders[platform])
 
@@ -213,6 +216,8 @@ class StreamerEditor(ctk.CTkToplevel):
             return "youtube"
         if value == "twitcasting":
             return "twitcasting"
+        if value == "ふわっち" or value == "whowatch":
+            return "whowatch"
         return "kick"
 
     def _identifier_from_streamer(self, streamer: dict) -> str:
@@ -220,4 +225,6 @@ class StreamerEditor(ctk.CTkToplevel):
             return streamer.get("channel_id", "")
         if streamer.get("platform") == "twitcasting":
             return streamer.get("screen_id", "")
+        if streamer.get("platform") == "whowatch":
+            return streamer.get("user_path", "")
         return streamer.get("slug", "")
