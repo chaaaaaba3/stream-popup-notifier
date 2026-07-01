@@ -13,6 +13,7 @@ from tkinter import messagebox
 from app.core.browser import open_file, open_url
 from app.core.version import APP_NAME, APP_VERSION
 from app.platforms.base import LiveStatus, platform_display_name
+from app.ui import theme as theme_module
 from app.ui.decor import load_decor_image
 from app.ui.streamer_editor import StreamerEditor
 from app.ui.theme import (
@@ -42,6 +43,10 @@ from app.ui.theme import (
 )
 
 
+def _sync_theme_globals() -> None:
+    globals().update(theme_module.legacy_theme_values())
+
+
 class MainWindow(ctk.CTk):
     def __init__(
         self,
@@ -52,6 +57,7 @@ class MainWindow(ctk.CTk):
         decor_dir: Path | None = None,
     ) -> None:
         apply_theme()
+        _sync_theme_globals()
         super().__init__()
         apply_window_typography(self)
         self.callbacks = callbacks
@@ -66,6 +72,8 @@ class MainWindow(ctk.CTk):
         self.empty_frame: ctk.CTkFrame | None = None
         self.empty_decor_image: ctk.CTkImage | None = None
         self.notifications_paused = False
+        self._last_global_check_at: str | None = None
+        self._last_global_check_failed = False
         self.title(APP_NAME)
         self.geometry("980x700")
         self.minsize(900, 600)
@@ -74,6 +82,25 @@ class MainWindow(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
 
         self._build()
+
+    def apply_runtime_theme(self) -> None:
+        apply_theme()
+        _sync_theme_globals()
+        for child in self.winfo_children():
+            child.destroy()
+        self.cards.clear()
+        self.empty_frame = None
+        self.empty_decor_image = None
+        self.configure(fg_color=BG)
+        self._build()
+        self.set_data(
+            self.streamers,
+            self.statuses,
+            self.check_results,
+            self._last_global_check_at,
+            self._last_global_check_failed,
+            self.notifications_paused,
+        )
 
     def _apply_window_icon(self) -> None:
         if not self.app_icon_file or not self.app_icon_file.exists():
@@ -197,7 +224,8 @@ class MainWindow(ctk.CTk):
             self,
             fg_color=BG,
             label_text="配信者一覧",
-            label_text_color=TEXT,
+            label_fg_color=theme_module.get_theme().section_header,
+            label_text_color=theme_module.get_theme().section_header_text,
             label_font=font_tuple(14, "bold"),
         )
         self.list_frame.pack(fill="both", expand=True, padx=32, pady=(0, 26))
@@ -217,12 +245,14 @@ class MainWindow(ctk.CTk):
             self.statuses = statuses
         if check_results is not None:
             self.check_results = check_results
+        self._last_global_check_at = last_global_check_at
+        self._last_global_check_failed = last_global_check_failed
         if last_global_check_at:
             checked_text = self._format_time(last_global_check_at)
             suffix = " / 一部失敗" if last_global_check_failed else ""
             self.global_check_label.configure(
                 text=f"最後の全体チェック: {checked_text}{suffix}",
-                text_color="#FF8FA3" if last_global_check_failed else TEXT_MUTED,
+                text_color=DANGER if last_global_check_failed else TEXT_MUTED,
             )
         if notifications_paused is not None:
             self.notifications_paused = notifications_paused
@@ -244,12 +274,15 @@ class MainWindow(ctk.CTk):
                     border_width=1,
                     border_color=GLOW_BORDER,
                 )
-                self.empty_decor_image = load_decor_image(
-                    self.decor_dir,
-                    size=(128, 72),
-                    logger=self.logger,
-                    preferred_names=("kumo_Sm.png", "kumo01.png", "kumo_kado.png"),
-                )
+                active_theme = theme_module.get_theme()
+                self.empty_decor_image = None
+                if active_theme.use_decor:
+                    self.empty_decor_image = load_decor_image(
+                        self.decor_dir,
+                        size=(128, 72),
+                        logger=self.logger,
+                        preferred_names=("kumo_Sm.png", "kumo01.png", "kumo_kado.png"),
+                    )
                 if self.empty_decor_image:
                     ctk.CTkLabel(
                         self.empty_frame,
@@ -405,6 +438,7 @@ class StreamerCard(ctk.CTkFrame):
         on_delete: Callable[[dict[str, Any]], None],
         on_open: Callable[[dict[str, Any]], None],
     ) -> None:
+        _sync_theme_globals()
         super().__init__(
             master,
             fg_color=BG_CARD,
@@ -469,7 +503,7 @@ class StreamerCard(ctk.CTkFrame):
         self.memo_label = ctk.CTkLabel(
             self,
             text="",
-            text_color="#F7C6DC",
+            text_color=theme_module.get_theme().memo_text,
             anchor="w",
             font=ui_font(12),
         )
@@ -526,8 +560,8 @@ class StreamerCard(ctk.CTkFrame):
             width=72,
             height=36,
             command=self._delete,
-            fg_color="#3A3A3A",
-            hover_color=DANGER,
+            fg_color=theme_module.get_theme().delete_button,
+            hover_color=theme_module.get_theme().delete_hover,
             text_color=TEXT,
             corner_radius=16,
             font=font_tuple(13, "bold"),
@@ -546,7 +580,7 @@ class StreamerCard(ctk.CTkFrame):
         favorite = bool(streamer.get("favorite", False))
         self.favorite_label.configure(
             text="★" if favorite else "☆",
-            text_color=STAR if favorite else "#8E7F91",
+            text_color=STAR if favorite else TEXT_MUTED,
         )
         name = streamer.get("display_name") or streamer.get("slug", "unknown")
         platform = streamer.get("platform", "kick")
@@ -563,7 +597,10 @@ class StreamerCard(ctk.CTkFrame):
             text_color=platform_text_color,
         )
         self.slug_label.configure(text=identifier)
-        self.memo_label.configure(text=memo or "メモなし", text_color="#F7C6DC" if memo else TEXT_MUTED)
+        self.memo_label.configure(
+            text=memo or "メモなし",
+            text_color=theme_module.get_theme().memo_text if memo else TEXT_MUTED,
+        )
         status_text, status_color, status_text_color = self._status_badge()
         self.badge_label.configure(
             text=status_text,
@@ -573,9 +610,17 @@ class StreamerCard(ctk.CTkFrame):
         check_text, check_color = self._check_text()
         self.check_label.configure(text=check_text, text_color=check_color)
         is_failed = self.check_result.get("status") == "failed"
-        is_live = bool(streamer.get("enabled", True) and not is_failed and status and status.is_live)
+        enabled = bool(streamer.get("enabled", True))
+        is_live = bool(enabled and not is_failed and status and status.is_live)
+        is_idle = bool(enabled and not is_failed and status and not status.is_live)
         self.configure(
-            fg_color="#332B38" if is_live else BG_CARD,
+            fg_color=(
+                theme_module.get_theme().live_card
+                if is_live
+                else theme_module.get_theme().idle_card
+                if is_idle
+                else BG_CARD
+            ),
             border_width=2 if is_live else 1,
             border_color=GLOW_BORDER if is_live else BORDER,
         )
@@ -591,16 +636,20 @@ class StreamerCard(ctk.CTkFrame):
 
     def _status_badge(self) -> tuple[str, str, str]:
         if not self.streamer.get("enabled", True):
-            return "無効", "#4A4A4A", TEXT_MUTED
+            color, text = theme_module.status_badge_colors("disabled")
+            return "無効", color, text
         if self.check_result.get("status") == "failed":
             label = str(self.check_result.get("status_label") or "確認失敗")
-            color = self._failure_badge_color(label)
-            return label[:8], color, TEXT
+            color, text = self._failure_badge_color(label)
+            return label[:8], color, text
         if self.status and self.status.is_live:
-            return "配信中", PINK, TEXT
+            color, text = theme_module.status_badge_colors("live")
+            return "配信中", color, text
         if self.status and not self.status.is_live:
-            return "配信なし", "#403747", SOFT_GLOW
-        return "おやすみ中", "#403747", SOFT_GLOW
+            color, text = theme_module.status_badge_colors("idle")
+            return "配信なし", color, text
+        color, text = theme_module.status_badge_colors("idle")
+        return "おやすみ中", color, text
 
     def _display_identifier(self, streamer: dict[str, Any]) -> str:
         platform = streamer.get("platform", "kick")
@@ -614,26 +663,22 @@ class StreamerCard(ctk.CTkFrame):
         return f"kick.com/{streamer.get('slug', '')}"
 
     def _platform_colors(self, platform: str) -> tuple[str, str]:
-        if platform == "youtube":
-            return "#FFE2F1", PINK_DEEP
-        if platform == "twitcasting":
-            return "#E8DDFF", "#5F3AA8"
-        return PINK, TEXT
+        return theme_module.platform_badge_colors(platform)
 
-    def _failure_badge_color(self, label: str) -> str:
+    def _failure_badge_color(self, label: str) -> tuple[str, str]:
         if label in {"APIキー未設定", "Token未設定"}:
-            return "#705238"
+            return theme_module.status_badge_colors("warning")
         if label in {"クォータ超過", "制限中"}:
-            return "#71465A"
+            return theme_module.status_badge_colors("error")
         if label in {"通信エラー"}:
-            return "#4E4268"
+            return theme_module.status_badge_colors("rate")
         if label in {"ID確認"}:
-            return "#65405C"
-        return DANGER
+            return theme_module.status_badge_colors("unknown")
+        return theme_module.status_badge_colors("error")
 
     def _check_text(self) -> tuple[str, str]:
         if self.check_result.get("status") == "failed":
-            return "最終確認 失敗", "#FF8FA3"
+            return "最終確認 失敗", DANGER
         checked_at = self.check_result.get("checked_at")
         if not checked_at:
             return "最終確認 未確認", TEXT_MUTED
@@ -646,6 +691,7 @@ class StreamerCard(ctk.CTkFrame):
 
 class LogWindow(ctk.CTkToplevel):
     def __init__(self, master: tkinter.Misc, log_file: Path) -> None:
+        _sync_theme_globals()
         super().__init__(master)
         apply_window_typography(self)
         self.log_file = log_file

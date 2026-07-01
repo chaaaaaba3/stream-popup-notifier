@@ -1,12 +1,12 @@
-# Stream Popup Notifier v0.7.1
+# Stream Popup Notifier v0.8.0
 
-Current version: v0.7.1
+Current version: v0.8.0
 Supported platforms: Kick / YouTube / TwitCasting
 Distribution: Windows installer and ZIP releases
 Security: API keys and tokens are stored in OS keyring, not JSON
 Architecture: provider-based platform modules
 
-Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.7.1では、v0.7.0のゆめふわ系デザインを維持しながら、独自ポップアップの前面固定と連続表示時の挙動を安定化しています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
+Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ通知と可愛い独自ポップアップで知らせるPythonデスクトップアプリです。v0.8.0では、既存のゆめふわ系デザインをThemeManagerへ整理し、設定画面からテーマを切り替えられるようにしています。`app/platforms/base.py` に共通の `LiveStatus` と `StreamProvider` を置いているため、プラットフォームごとの処理を差し替えやすい構成です。
 
 ## 機能
 
@@ -30,6 +30,7 @@ Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ�
 - サムネイルがない時の可愛いデフォルト画像
 - 独自ポップアップ表示時だけ鳴る通知音ON/OFF
 - 独自ポップアップの表示位置選択（右下、右上、左下、左上）
+- 設定画面からのテーマ切り替え
 - APIに接続しない通知テスト
 - JSON破損時の自動初期化と `.broken` バックアップ
 - 素材ファイル欠落時の安全な代替表示
@@ -39,6 +40,20 @@ Kick / YouTube / TwitCasting の配信開始を検知して、OSネイティブ�
 - Inno SetupによるWindowsインストーラー作成
 - ゆめふわ系のアプリアイコンとトレイアイコン
 - 設定画面から開ける「このアプリについて」
+
+## v0.8.0のテーマ切り替え
+
+設定画面の「テーマ」から、アプリの見た目を切り替えられます。選択したテーマは `data/config.json` に保存され、未設定の場合は `ゆめふわ` が使われます。テーマ選択欄には小さなプレビューカードがあり、背景、カード、ボタン、バッジ、文字色の雰囲気を確認できます。
+
+選べるテーマ:
+
+- `ゆめふわ`: 既定テーマです。ピンク、白、淡い光、雲、羽、きらめきを控えめに使います。
+- `ゆめふわライト`: 淡いピンク背景とグレー文字の明るいテーマです。配信者一覧と配信なしカードにやさしいクリーム色を使います。
+- `病みかわ`: 紫とピンクを基調にした暗背景テーマです。メインボタンは紫寄りにして、少しネオン感を足しつつ文字の読みやすさを優先します。
+- `シンプルダーク`: 装飾を抑えた実用重視の暗色テーマです。白いメインボタンとグレー文字で、長時間使っても疲れにくい配色を目指しています。
+- `レトロPC`: 青い見出し、淡いパネル、ぷっくりしたボタンを使うオリジナルのレトロPC風テーマです。
+
+テーマを保存すると、メイン画面は再描画され、次に開く設定画面、About画面、配信者追加画面、独自ポップアップにも反映されます。OSネイティブ通知の見た目はWindows側に従います。
 
 ## Python環境の作り方
 
@@ -103,7 +118,7 @@ cd stream_popup_notifier
 作成されるZIP:
 
 ```text
-release/StreamPopupNotifier_v0.7.1_windows.zip
+release/StreamPopupNotifier_v0.8.0_windows.zip
 ```
 
 ZIPを展開すると `StreamPopupNotifier` フォルダができます。その中の `StreamPopupNotifier.exe` をダブルクリックして起動してください。ZIPには開発中の `data` や `logs` を入れません。必要な `data/config.json`、`data/streamers.json`、`data/state.json`、`logs/app.log` は初回起動時にアプリが作成します。
@@ -123,7 +138,7 @@ cd stream_popup_notifier
 `build_installer.bat` は `dist/StreamPopupNotifier/StreamPopupNotifier.exe` がない場合、先に `build_windows.bat` を実行します。その後、Inno Setupの `ISCC.exe` をPATHまたは標準的なインストール場所から探して、以下を作成します。
 
 ```text
-release/StreamPopupNotifier_v0.7.1_setup_windows.exe
+release/StreamPopupNotifier_v0.8.0_setup_windows.exe
 ```
 
 インストーラー版の既定インストール先は以下です。
@@ -134,9 +149,9 @@ release/StreamPopupNotifier_v0.7.1_setup_windows.exe
 
 管理者権限なしで扱いやすい場所を使います。インストーラーには個人の `data/config.json`、`data/streamers.json`、`data/state.json`、`logs/app.log`、APIキーやTokenは含めません。初回起動時に必要な `data` と `logs` はアプリが作成します。既にインストール先に `data` や `logs` がある場合も、インストーラーはそれらを上書きしません。
 
-インストール時はスタートメニューショートカットを作成します。デスクトップショートカットはインストーラー内の選択項目をONにした場合だけ作成します。Windows起動時の自動起動はv0.7.1でも追加していません。
+インストール時はスタートメニューショートカットを作成します。デスクトップショートカットはインストーラー内の選択項目をONにした場合だけ作成します。Windows起動時の自動起動はv0.8.0でも追加していません。
 
-コード署名はまだ行っていないため、友人に渡した時や初回実行時にWindows SmartScreenの警告が出る可能性があります。配布する場合は、GitHub Releaseに `StreamPopupNotifier_v0.7.1_setup_windows.exe` と `StreamPopupNotifier_v0.7.1_windows.zip` の両方を置くと選びやすいです。
+コード署名はまだ行っていないため、友人に渡した時や初回実行時にWindows SmartScreenの警告が出る可能性があります。配布する場合は、GitHub Releaseに `StreamPopupNotifier_v0.8.0_setup_windows.exe` と `StreamPopupNotifier_v0.8.0_windows.zip` の両方を置くと選びやすいです。
 
 ## インストーラー版とZIP版の違い
 
@@ -203,14 +218,68 @@ v0.5ではYouTube APIのエラー表示を細かく分けています。APIキ�
 
 TwitCastingのAPIv2で使うAccess Tokenを用意し、設定画面の「TwitCasting API設定」に入力して保存してください。Access TokenはJSONファイルではなくOSのkeyringへ保存されます。
 
+OAuthでAccess Tokenを取得する場合は、Client ID、Client Secret、Redirect URIを `.env` に保存します。Client Secretは `data/config.json` やログには保存しません。
+
+```powershell
+Copy-Item .env.example .env
+```
+
+`.env` には以下を設定してください。Redirect URIはTwitCastingのアプリ設定に登録した値と完全に一致させます。
+
+```text
+TWITCASTING_CLIENT_ID=...
+TWITCASTING_CLIENT_SECRET=...
+TWITCASTING_REDIRECT_URI=http://localhost:17873/callback
+```
+
+通常は、以下の `login` コマンドを使います。小さなlocalhost受け取りサーバーを一時的に起動し、ブラウザで許可した後に戻ってきた `code` を自動でAccess Tokenへ交換します。
+
+```powershell
+python -m scripts.twitcasting_oauth login
+```
+
+成功するとAccess Tokenをkeyringへ保存し、`GET /verify_credentials` で接続確認します。Token値は画面にもログにも表示しません。
+
+ブラウザで `localhost 接続が拒否されました` と表示される場合は、TwitCastingから戻ってくる先に受け取りサーバーが起動していない状態です。`authorize` だけでURLを開いた場合に起きやすいため、まずは `login` を使ってください。
+
+手動で確認したい場合だけ、認可URLを作成してから戻りURLの `code` を自分で渡します。
+
+```powershell
+python -m scripts.twitcasting_oauth authorize
+```
+
+表示されたURLをブラウザで開いて許可し、戻ってきたURLの `state` が表示された値と一致することを確認してください。その後、戻ってきたURL全体、または `code` だけを使ってAccess Tokenを取得します。
+
+```powershell
+python -m scripts.twitcasting_oauth exchange --code "戻ってきたURLまたはcode"
+```
+
+保存済みTokenだけを確認したい場合は以下です。
+
+```powershell
+python -m scripts.twitcasting_oauth verify
+```
+
 保存済みの場合、設定画面にはTokenそのものではなく「TwitCasting Access Token：保存済み」と表示します。変更したい場合だけ「変更する」から新しい値を入力してください。空欄で保存しても既存の保存値は削除されません。削除したい場合は「保存済み情報を削除」を押します。
 
 このアプリはTwitCasting APIv2の以下を使います。
 
+- 公式ドキュメント: `https://apiv2-doc.twitcasting.tv/`
 - API Base URL: `https://apiv2.twitcasting.tv`
+- 認可URL: `https://apiv2.twitcasting.tv/oauth2/authorize`
+- Token URL: `https://apiv2.twitcasting.tv/oauth2/access_token`
 - 認証確認: `GET /verify_credentials`
 - ユーザー確認: `GET /users/:user_id`
 - 現在のライブ確認: `GET /users/:user_id/current_live`
+
+Access Token取得に失敗する場合は、以下を確認してください。
+
+- Redirect URIがTwitCastingのアプリ設定と完全一致している
+- `code` が期限切れ、使用済みではない
+- `code` ではなくエラーページURLを渡していない
+- Client ID / Client Secretが `.env` に正しく保存されている
+- `localhost 接続が拒否されました` と表示される場合は `python -m scripts.twitcasting_oauth login` を先に実行している
+- `.env` をGitHubにコミットしていない
 
 ## TwitCasting配信者の登録方法
 
@@ -337,7 +406,7 @@ v0.4.1では `package_windows.bat` を追加し、`dist/StreamPopupNotifier` を
 - トレイメニューの「完全終了」でプロセスが残らない
 - メイン画面右上の「完全終了」でプロセスが残らない
 - `logs/app.log` にAPIキー、Client Secret、Access Token、Bearerトークンが出ない
-- `release/StreamPopupNotifier_v0.7.1_windows.zip` を展開してexeを起動できる
+- `release/StreamPopupNotifier_v0.8.0_windows.zip` を展開してexeを起動できる
 
 トラブル時は、まず `logs/app.log` を確認してください。配信チェックや通知、JSON修復、完全終了のログが残ります。
 
@@ -399,7 +468,7 @@ git diff --stat
 git ls-files
 ```
 
-友人に渡すインストーラーやZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.7.1_setup_windows.exe` と `release/StreamPopupNotifier_v0.7.1_windows.zip` を添付する運用が向いています。
+友人に渡すインストーラーやZIPは、リポジトリに直接コミットするより、GitHub Releaseに `release/StreamPopupNotifier_v0.8.0_setup_windows.exe` と `release/StreamPopupNotifier_v0.8.0_windows.zip` を添付する運用が向いています。
 
 ## v0.2の表示と通知
 
@@ -429,4 +498,4 @@ keyringに保存したKick API情報、YouTube APIキー、TwitCasting Access To
 
 ## 注意
 
-まずはテスト用途のv0.7.1アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。
+まずはテスト用途のv0.8.0アプリとして作っています。API仕様変更に備え、Kick固有処理は `app/platforms/kick.py`、YouTube固有処理は `app/platforms/youtube.py`、TwitCasting固有処理は `app/platforms/twitcasting.py` に閉じ込めています。

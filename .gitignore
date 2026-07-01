@@ -11,6 +11,8 @@ _verify_zip_v*/
 _ui_review_*/
 _ui_review_more_*/
 _ui_review_editor_*/
+_theme_review_*/
+_theme_experiment_*/
 *.spec.bak
 
 # Python cache

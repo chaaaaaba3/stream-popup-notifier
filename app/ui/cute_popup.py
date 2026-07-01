@@ -13,11 +13,14 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from app.core.browser import open_url
 from app.platforms.base import LiveStatus, platform_display_name
+from app.ui import theme as theme_module
 from app.ui.decor import load_decor_image
 from app.ui.theme import (
     BG,
     BG_CARD,
     BG_ELEVATED,
+    BG_SOFT,
+    BORDER,
     BUTTON_HEIGHT,
     BUTTON_STYLE,
     CREAM,
@@ -35,6 +38,10 @@ from app.ui.theme import (
 )
 
 
+def _sync_theme_globals() -> None:
+    globals().update(theme_module.legacy_theme_values())
+
+
 class CutePopup(ctk.CTkToplevel):
     WIDTH = 480
     HEIGHT = 520
@@ -48,6 +55,7 @@ class CutePopup(ctk.CTkToplevel):
         decor_dir: Path | None = None,
         popup_position: str = "bottom_right",
     ) -> None:
+        _sync_theme_globals()
         super().__init__(master)
         apply_window_typography(self)
         self.status = status
@@ -91,10 +99,10 @@ class CutePopup(ctk.CTkToplevel):
 
         glow = ctk.CTkFrame(
             frame,
-            fg_color="#332D3A",
+            fg_color=BG_SOFT,
             corner_radius=20,
             border_width=1,
-            border_color="#5A4A62",
+            border_color=BORDER,
         )
         glow.pack(fill="both", expand=True, padx=10, pady=10)
 
@@ -104,26 +112,30 @@ class CutePopup(ctk.CTkToplevel):
         ctk.CTkLabel(
             header,
             text="配信開始のお知らせ",
-            text_color=CREAM,
+            text_color=TEXT,
             font=ui_font(18, "bold"),
             anchor="w",
         ).grid(row=0, column=0, sticky="w")
-        self._decor_image = load_decor_image(
-            self.decor_dir,
-            size=(70, 50),
-            logger=self.logger,
-            preferred_names=("kumo_kado.png", "kumo_Sm.png", "neon_set.png"),
-        )
+        active_theme = theme_module.get_theme()
+        self._decor_image = None
+        if active_theme.use_decor:
+            self._decor_image = load_decor_image(
+                self.decor_dir,
+                size=(70, 50),
+                logger=self.logger,
+                preferred_names=("kumo_kado.png", "kumo_Sm.png", "neon_set.png"),
+            )
         if self._decor_image:
             ctk.CTkLabel(header, text="", image=self._decor_image).grid(
                 row=0, column=1, sticky="e", padx=(10, 0)
             )
 
+        platform_fg, platform_text = theme_module.platform_badge_colors(self.status.platform)
         ctk.CTkLabel(
             glow,
             text=platform_display_name(self.status.platform),
-            text_color=TEXT,
-            fg_color=PINK_DEEP,
+            text_color=platform_text,
+            fg_color=platform_fg,
             corner_radius=13,
             width=106,
             height=26,
@@ -152,7 +164,7 @@ class CutePopup(ctk.CTkToplevel):
         ctk.CTkLabel(
             glow,
             text=title,
-            text_color=SOFT_GLOW,
+            text_color=TEXT_MUTED,
             wraplength=370,
             justify="center",
             font=ui_font(13, "bold"),
@@ -189,7 +201,7 @@ class CutePopup(ctk.CTkToplevel):
             command=self.destroy,
             height=BUTTON_HEIGHT,
             fg_color=BG_ELEVATED,
-            hover_color="#4A4052",
+            hover_color=theme_module.get_theme().secondary_hover,
             text_color=TEXT,
             corner_radius=16,
             font=font_tuple(13, "bold"),

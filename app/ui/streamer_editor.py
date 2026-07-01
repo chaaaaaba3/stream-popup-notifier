@@ -6,17 +6,23 @@ from pathlib import Path
 
 import customtkinter as ctk
 
+from app.ui import theme as theme_module
 from app.ui.theme import (
     BG,
     BG_CARD,
     BUTTON_HEIGHT,
     BUTTON_STYLE,
     SECONDARY_BUTTON_STYLE,
+    SOFT_GLOW,
     STAR,
     TEXT,
     apply_window_typography,
     ui_font,
 )
+
+
+def _sync_theme_globals() -> None:
+    globals().update(theme_module.legacy_theme_values())
 
 
 class StreamerEditor(ctk.CTkToplevel):
@@ -28,6 +34,7 @@ class StreamerEditor(ctk.CTkToplevel):
         streamer: dict | None = None,
         app_icon_file: Path | None = None,
     ) -> None:
+        _sync_theme_globals()
         super().__init__(master)
         apply_window_typography(self)
         self.on_save = on_save
@@ -79,11 +86,13 @@ class StreamerEditor(ctk.CTkToplevel):
             values=["Kick", "YouTube", "TwitCasting"],
             variable=self.platform_var,
             command=self._on_platform_change,
-            fg_color="#FF8FC7",
+            fg_color=theme_module.get_theme().primary,
             button_color=STAR,
-            button_hover_color="#FFF7C8",
+            button_hover_color=SOFT_GLOW,
             text_color=TEXT,
             dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=theme_module.get_theme().option_hover,
+            dropdown_text_color=TEXT,
         ).pack(fill="x", padx=20)
 
         self.identifier_label = ctk.CTkLabel(card, text="", text_color=TEXT)
@@ -113,7 +122,7 @@ class StreamerEditor(ctk.CTkToplevel):
             card,
             text="有効",
             variable=self.enabled_var,
-            progress_color="#FF8FC7",
+            progress_color=theme_module.get_theme().primary,
             button_color=STAR,
             text_color=TEXT,
         ).pack(anchor="w", padx=20, pady=(16, 6))
@@ -122,7 +131,7 @@ class StreamerEditor(ctk.CTkToplevel):
             card,
             text="お気に入り",
             variable=self.favorite_var,
-            progress_color="#FF8FC7",
+            progress_color=theme_module.get_theme().primary,
             button_color=STAR,
             text_color=TEXT,
         ).pack(anchor="w", padx=20, pady=(4, 8))

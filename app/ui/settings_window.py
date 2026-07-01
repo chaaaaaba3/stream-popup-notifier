@@ -12,6 +12,7 @@ from tkinter import messagebox
 from app.core.secrets import SecretStore
 from app.core.version import APP_NAME, APP_VERSION, SUPPORTED_PLATFORMS
 from app.platforms.base import LiveStatus
+from app.ui import theme as theme_module
 from app.ui.decor import load_decor_image
 from app.ui.theme import (
     BG,
@@ -30,6 +31,10 @@ from app.ui.theme import (
     font_tuple,
     ui_font,
 )
+
+
+def _sync_theme_globals() -> None:
+    globals().update(theme_module.legacy_theme_values())
 
 
 POPUP_POSITION_LABELS = {
@@ -61,6 +66,7 @@ class SettingsWindow(ctk.CTkToplevel):
         app_icon_file: Path | None = None,
         decor_dir: Path | None = None,
     ) -> None:
+        _sync_theme_globals()
         super().__init__(master)
         apply_window_typography(self)
         self.config = config
@@ -96,6 +102,9 @@ class SettingsWindow(ctk.CTkToplevel):
             value=self._popup_position_label(
                 str(self.config.get("popup_position", "bottom_right"))
             )
+        )
+        self.theme_var = tkinter.StringVar(
+            value=theme_module.theme_label_from_key(str(self.config.get("theme", "yumefuwa")))
         )
         self.client_id_var = tkinter.StringVar()
         self.client_secret_var = tkinter.StringVar()
@@ -137,6 +146,12 @@ class SettingsWindow(ctk.CTkToplevel):
         self.twitcasting_test_button: ctk.CTkButton | None = None
         self.twitcasting_status_message_label: ctk.CTkLabel | None = None
         self.twitcasting_note_label: ctk.CTkLabel | None = None
+        self.theme_preview_card: ctk.CTkFrame | None = None
+        self.theme_preview_title: ctk.CTkLabel | None = None
+        self.theme_preview_text: ctk.CTkLabel | None = None
+        self.theme_preview_button: ctk.CTkLabel | None = None
+        self.theme_preview_badge: ctk.CTkLabel | None = None
+        self.theme_description_label: ctk.CTkLabel | None = None
 
         self._build()
 
@@ -152,6 +167,8 @@ class SettingsWindow(ctk.CTkToplevel):
             text_color=TEXT,
             font=ui_font(25, "bold"),
         ).pack(anchor="w", padx=8, pady=(4, 12))
+
+        self._build_theme_card(container)
 
         interval_card = self._card(container)
         ctk.CTkLabel(
@@ -504,6 +521,129 @@ class SettingsWindow(ctk.CTkToplevel):
             **SECONDARY_BUTTON_STYLE,
         ).pack(fill="x", padx=18, pady=(0, 16))
 
+    def _build_theme_card(self, parent: ctk.CTkBaseClass) -> None:
+        theme_card = self._card(parent)
+        ctk.CTkLabel(
+            theme_card,
+            text="テーマ",
+            text_color=TEXT,
+            font=ui_font(17, "bold"),
+        ).pack(anchor="w", padx=18, pady=(16, 6))
+        ctk.CTkLabel(
+            theme_card,
+            text="アプリ全体の見た目を切り替えます。保存後、メイン画面と次に開く画面へ反映されます。",
+            text_color=TEXT_MUTED,
+            wraplength=500,
+            justify="left",
+            font=ui_font(12),
+        ).pack(anchor="w", padx=18, pady=(0, 10))
+        ctk.CTkOptionMenu(
+            theme_card,
+            values=theme_module.theme_options(),
+            variable=self.theme_var,
+            command=lambda _: self._refresh_theme_preview(),
+            fg_color=BG_ELEVATED,
+            button_color=STAR,
+            button_hover_color=SOFT_GLOW,
+            text_color=TEXT,
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=theme_module.get_theme().option_hover,
+            dropdown_text_color=TEXT,
+            height=38,
+            corner_radius=14,
+            font=font_tuple(13, "bold"),
+        ).pack(fill="x", padx=18, pady=(0, 12))
+
+        self.theme_preview_card = ctk.CTkFrame(
+            theme_card,
+            fg_color=BG_CARD,
+            corner_radius=16,
+            border_width=1,
+            border_color=GLOW_BORDER,
+        )
+        self.theme_preview_card.pack(fill="x", padx=18, pady=(0, 10))
+        self.theme_preview_card.grid_columnconfigure(0, weight=1)
+        self.theme_preview_card.grid_columnconfigure(1, weight=0)
+
+        self.theme_preview_title = ctk.CTkLabel(
+            self.theme_preview_card,
+            text="プレビュー",
+            text_color=TEXT,
+            anchor="w",
+            font=ui_font(14, "bold"),
+        )
+        self.theme_preview_title.grid(row=0, column=0, sticky="ew", padx=14, pady=(12, 2))
+        self.theme_preview_text = ctk.CTkLabel(
+            self.theme_preview_card,
+            text="配信者カードの見え方",
+            text_color=TEXT_MUTED,
+            anchor="w",
+            font=ui_font(12),
+        )
+        self.theme_preview_text.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 12))
+        self.theme_preview_button = ctk.CTkLabel(
+            self.theme_preview_card,
+            text="いますぐ見る",
+            text_color="#FFFFFF",
+            fg_color=PINK,
+            corner_radius=12,
+            width=108,
+            height=30,
+            font=font_tuple(12, "bold"),
+        )
+        self.theme_preview_button.grid(row=0, column=1, padx=(8, 14), pady=(12, 4))
+        self.theme_preview_badge = ctk.CTkLabel(
+            self.theme_preview_card,
+            text="配信中",
+            text_color=TEXT,
+            fg_color=PINK,
+            corner_radius=12,
+            width=84,
+            height=26,
+            font=font_tuple(12, "bold"),
+        )
+        self.theme_preview_badge.grid(row=1, column=1, padx=(8, 14), pady=(0, 12))
+
+        self.theme_description_label = ctk.CTkLabel(
+            theme_card,
+            text="",
+            text_color=TEXT_MUTED,
+            wraplength=500,
+            justify="left",
+            font=ui_font(12),
+        )
+        self.theme_description_label.pack(anchor="w", padx=18, pady=(0, 16))
+        self._refresh_theme_preview()
+
+    def _refresh_theme_preview(self) -> None:
+        selected = theme_module.get_theme(theme_module.theme_key_from_label(self.theme_var.get()))
+        live_fg, live_text = theme_module.status_badge_colors("live", selected)
+        if self.theme_preview_card:
+            self.theme_preview_card.configure(
+                fg_color=selected.bg_card,
+                border_color=selected.glow_border,
+            )
+        if self.theme_preview_title:
+            self.theme_preview_title.configure(text=selected.label, text_color=selected.text)
+        if self.theme_preview_text:
+            self.theme_preview_text.configure(
+                text="背景・カード・ボタン・バッジの雰囲気を確認できます",
+                text_color=selected.text_muted,
+            )
+        if self.theme_preview_button:
+            self.theme_preview_button.configure(
+                fg_color=selected.primary,
+                text_color=selected.primary_text,
+            )
+        if self.theme_preview_badge:
+            self.theme_preview_badge.configure(fg_color=live_fg, text_color=live_text)
+        if self.theme_description_label:
+            decor_note = "装飾PNGを控えめに使います。" if selected.use_decor else "装飾を控えめにします。"
+            self.theme_description_label.configure(
+                text=f"{selected.description} {decor_note}",
+                text_color=selected.text_muted,
+            )
+
     def _build_footer(self) -> None:
         footer = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
         footer.pack(fill="x", side="bottom", padx=14, pady=(0, 14))
@@ -786,6 +926,7 @@ class SettingsWindow(ctk.CTkToplevel):
         self.config["popup_position"] = self._popup_position_value(
             self.popup_position_var.get()
         )
+        self.config["theme"] = theme_module.theme_key_from_label(self.theme_var.get())
         kick = self.config.setdefault("kick", {})
         service_name = str(kick.get("service_name", "stream-popup-notifier"))
         secret_store = SecretStore(service_name)
@@ -866,6 +1007,7 @@ class AboutWindow(ctk.CTkToplevel):
         app_icon_file: Path | None = None,
         decor_dir: Path | None = None,
     ) -> None:
+        _sync_theme_globals()
         super().__init__(master)
         apply_window_typography(self)
         self.app_icon_file = app_icon_file
@@ -891,12 +1033,15 @@ class AboutWindow(ctk.CTkToplevel):
         )
         card.pack(fill="both", expand=True, padx=18, pady=18)
 
-        self.decor_image = load_decor_image(
-            self.decor_dir,
-            size=(86, 54),
-            logger=self.logger,
-            preferred_names=("kumo_Sm.png", "kumo01.png", "wingL.png"),
-        )
+        active_theme = theme_module.get_theme()
+        self.decor_image = None
+        if active_theme.use_decor:
+            self.decor_image = load_decor_image(
+                self.decor_dir,
+                size=(86, 54),
+                logger=self.logger,
+                preferred_names=("kumo_Sm.png", "kumo01.png", "wingL.png"),
+            )
         if self.decor_image:
             ctk.CTkLabel(card, text="", image=self.decor_image).pack(pady=(18, 4))
         else:
